@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GW2 Legendary Planner (unofficial fan site)</title>
+<meta name="description" content="Paste a GW2 API key and see which legendary your account is closest to: materials, collections, time gates, and a step-by-step guide.">
+<style>
+  :root { --bg:#f7f5f0; --card:#fff; --ink:#1d1b16; --muted:#6b665a; --gold:#a8861a; --line:#e4dfd3; --good:#2f7d32; --warn:#b5562b; --chip:#f1ece0; --blue:#2f6fae; --violet:#7a4fb0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#15140f; --card:#1f1d17; --ink:#eeeadf; --muted:#a39d8c; --gold:#d9b64a; --line:#353127; --good:#6cc070; --warn:#e08a5f; --chip:#2a2720; --blue:#6fa8e0; --violet:#b48ae6; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin:0; font-size: 28px; } h1 span { color: var(--gold); }
+  h2 { font-size: 18px; margin: 0 0 8px; } h3 { font-size: 15px; margin: 0 0 8px; color: var(--gold); }
+  a { color: var(--gold); }
+  .sub { color: var(--muted); margin: 4px 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .between { justify-content: space-between; }
+  input[type=password], input[type=search] { flex:1 1 280px; min-width:0; padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  button { border:1px solid var(--gold); background:var(--gold); color:#fff; padding:9px 16px; border-radius:8px; cursor:pointer; font:inherit; font-weight:600; }
+  button.ghost { background:transparent; color:var(--gold); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .note { color:var(--muted); font-size:13px; margin:8px 0 0; }
+  .err { color:var(--warn); font-weight:600; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse: collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight:500; font-size: 13px; white-space:nowrap; }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+  tbody.rank tr { cursor:pointer; } tbody.rank tr:hover { background: var(--chip); }
+  .item { display:inline-flex; align-items:center; gap:6px; }
+  .item img { width:24px; height:24px; border-radius:4px; flex:none; }
+  .big img { width:48px; height:48px; border-radius:8px; }
+  .bar { height:8px; background:var(--line); border-radius:4px; min-width:60px; margin-top:4px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--good); }
+  .bar.col i { background: var(--violet); } .bar.mat i { background: var(--blue); }
+  .chip { display:inline-block; padding:1px 8px; border-radius:10px; background:var(--chip); font-size:12px; color:var(--muted); white-space:nowrap; }
+  .chip.ok { color: var(--good); } .chip.warn { color: var(--warn); } .chip.col { color: var(--violet); } .chip.buy { color: var(--blue); } .chip.gold { color: var(--gold); }
+  .stats { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:12px; margin-top:12px; }
+  .stat { background:var(--chip); border-radius:10px; padding:10px 12px; }
+  .stat b { display:block; font-size:20px; } .stat span { color:var(--muted); font-size:12px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid, .stats { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; } .hide-sm { display:none; } }
+  details.node { margin-left: 18px; border-left: 2px solid var(--line); padding-left: 8px; }
+  details.node > summary { list-style: none; cursor: pointer; padding: 3px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  details.node > summary::-webkit-details-marker { display:none; }
+  details.node > summary::before { content:'▸'; color:var(--muted); width:10px; }
+  details.node[open] > summary::before { content:'▾'; }
+  details.node.leaf > summary::before { content:'•'; }
+  .tree > details.node { margin-left: 0; border-left: none; padding-left: 0; }
+  .ach { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .ach.done { opacity:.7; }
+  .bits { columns: 2 260px; margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+  .bits li.got { color: var(--good); }
+  ol.guide { padding-left: 0; list-style: none; margin:0; counter-reset: s; }
+  ol.guide li { counter-increment: s; display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-bottom:1px solid var(--line); }
+  ol.guide li::before { content: counter(s); flex:none; width:26px; height:26px; border-radius:13px; background:var(--chip); color:var(--gold); font-weight:700; display:grid; place-items:center; font-size:13px; }
+  ol.guide li.done { opacity:.55; text-decoration: line-through; }
+  ol.guide input { margin-top:5px; }
+  .coin-g { color:#c9a227; } .coin-s { color:#8a8f98; } .coin-c { color:#a05a2c; }
+  footer { color:var(--muted); font-size:13px; margin-top:24px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Legendary <span>Planner</span></h1>
+  <p class="sub">Which legendary is your account closest to? Uses everything you own (materials, bank, bags, wallet, half-built gifts) and your collection progress.</p>
+
+  <section class="card" id="keyCard">
+    <h2>Your account</h2>
+    <div class="row">
+      <input id="key" type="password" autocomplete="off" placeholder="Paste a GW2 API key" aria-label="GW2 API key">
+      <button id="go">Plan my account</button>
+      <button id="browse" class="ghost">Browse without a key</button>
+    </div>
+    <label class="note"><input type="checkbox" id="remember"> Remember the key on this device</label>
+    <p class="note">Needs these permissions: account, inventories, characters, wallet, progression (for collections). Tradingpost is optional. Make a key at <a href="https://account.arena.net/applications" target="_blank" rel="noopener">account.arena.net/applications</a>. The key stays in your browser and is only sent to the official GW2 API.</p>
+    <p id="status" class="note" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="listCard" hidden>
+    <div class="row between">
+      <h2 id="listTitle">Ranking</h2>
+      <input id="filter" type="search" placeholder="Filter by name" aria-label="Filter legendaries" style="flex:0 1 240px">
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>Legendary</th><th class="num">Covered</th><th class="num hide-sm">Collections</th><th class="num">Days</th><th class="num">Gold to buy</th><th class="hide-sm">Main blocker</th></tr></thead>
+        <tbody class="rank" id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">Covered = materials you own (by value) and collection steps done, counted equally; anything still missing keeps it below 100%. Days = longest time gate (daily crafts, map completion, reward tracks; estimates). Click a legendary for its full plan.</p>
+  </section>
+
+  <section id="detail" hidden></section>
+
+  <footer>
+    Unofficial fan site, free and non-commercial. Not affiliated with or endorsed by ArenaNet or NCSOFT.
+    Prices: official Trading Post (instant buy). Recipes and achievements: official API and the <a href="https://wiki.guildwars2.com" target="_blank" rel="noopener">Guild Wars 2 Wiki</a> (Mystic Forge recipes and vendor costs, used under the <a href="https://www.gnu.org/licenses/fdl-1.3.html" target="_blank" rel="noopener">GFDL 1.3</a>). Data updated <span id="updated">-</span>.
+    Privacy: your API key is used only in your browser to call the official GW2 API; it is never sent to us. "Remember the key" stores it in this browser only. Visitor counts by GoatCounter (no cookies).
+    Built with AI assistance. Source code: <a href="https://github.com/NoobDaddyGG/gw2-legendary-planner" target="_blank" rel="noopener">GitHub</a>.<br>
+    <small>© ArenaNet LLC. All rights reserved. NCSOFT, ArenaNet, Guild Wars, Guild Wars 2, GW2, Heart of Thorns, Path of Fire, End of Dragons, Secrets of the Obscure, Janthir Wilds, Visions of Eternity, and all associated logos, designs, and composite marks are trademarks or registered trademarks of NCSOFT Corporation. All other trademarks are the property of their respective owners.</small>
+  </footer>
+</main>
+<script type="module">
+import { readAccount, locations } from './planner.js?v=10';
+import { rankAll, fetchPrices } from './rank.js?v=10';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let data, prices, rows = [], account = null, withKey = false;
+
+const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+const saved = ls.get('gw2key');
+if (saved) { $('key').value = saved; $('remember').checked = true; }
+
+function coins(c) {
+  c = Math.round(c || 0);
+  const g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, k = c % 100;
+  const parts = [];
+  if (g) parts.push(`<span class="coin-g">${g.toLocaleString()}g</span>`);
+  if (s || g) parts.push(`<span class="coin-s">${s}s</span>`);
+  if (!g) parts.push(`<span class="coin-c">${k}c</span>`);
+  return parts.join(' ');
+}
+const name = (id) => data.items[id]?.n || String(id);
+const icon = (id) => data.items[id]?.i ? `<img src="${esc(data.items[id].i)}" alt="" loading="lazy">` : '';
+const wikiUrl = (t) => `https://wiki.guildwars2.com/wiki/Special:Search/${encodeURIComponent(t)}`;
+const item = (id, n) => `<span class="item">${icon(id)}<a href="${wikiUrl(name(id))}" target="_blank" rel="noopener">${n ? `${n.toLocaleString()} × ` : ''}${esc(name(id))}</a></span>`;
+const pct = (x) => `${Math.floor(x * 100)}%`;
+const bar = (x, cls = '') => `<div class="bar ${cls}"><i style="width:${Math.round(x * 100)}%"></i></div>`;
+const status = (msg, err) => { $('status').innerHTML = err ? `<span class="err">${esc(msg)}</span>` : esc(msg); };
+
+async function load() {
+  if (data) return;
+  status('Loading recipes and Trading Post prices...');
+  data = await fetch(`recipes.json?h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
+  $('updated').textContent = new Date(data.updated).toLocaleDateString();
+  prices = await fetchPrices(data);
+}
+
+async function run(useKey) {
+  const btns = [$('go'), $('browse')];
+  btns.forEach((b) => (b.disabled = true));
+  try {
+    await load();
+    const key = $('key').value.trim();
+    if (useKey) {
+      if (!key) throw new Error('Paste an API key first.');
+      ls.set('gw2key', $('remember').checked ? key : null);
+      status('Reading your account (bank, materials, bags, wallet, achievements)...');
+      account = await readAccount(key);
+    } else account = { holdings: new Map(), ownedLegendaries: new Set(), progress: null };
+    withKey = useKey;
+    rows = rankAll(data, account.holdings, account.ownedLegendaries, prices, account.progress);
+    $('listTitle').textContent = useKey ? 'Your ranking' : 'Ranking for an empty account';
+    let msg = useKey ? `Done. ${account.holdings.size.toLocaleString()} different items found in your account.` : 'Showing costs from zero. Paste a key to rank by what you own.';
+    if (useKey && !account.progress) msg += ' Your key has no "progression" permission, so collection progress shows as not started.';
+    status(msg);
+    drawList();
+    route();
+    if (typeof goatcounter !== 'undefined' && goatcounter.count) goatcounter.count({ path: useKey ? 'legendary-planned' : 'legendary-browse', event: true });
+  } catch (e) {
+    status(/Failed to fetch|NetworkError/.test(e.message) ? 'Could not reach the GW2 API. Check the key and try again.' : e.message, true);
+  } finally { btns.forEach((b) => (b.disabled = false)); }
+}
+
+function drawList() {
+  const f = $('filter').value.trim().toLowerCase();
+  $('rows').innerHTML = rows.map((r, i) => ({ r, i })).filter(({ r }) => !f || r.name.toLowerCase().includes(f)).map(({ r, i }) => {
+    const top = r.collections.find((c) => c.done < c.total) ? { col: r.collections.find((c) => c.done < c.total) } : r.blockers[0];
+    const blocker = r.owned ? '<span class="chip ok">Already unlocked</span>'
+      : top?.col ? `<span class="chip col">${esc(name(top.col.id))} collection</span>`
+      : top ? `<span class="chip ${top.days === null ? 'warn' : ''}">${esc(name(top.id))}${top.days ? ` · ${top.days}d` : ''}</span>` : '<span class="chip ok">None</span>';
+    return `<tr data-id="${r.id}"><td>${i + 1}</td><td>${item(r.id)}</td><td class="num">${pct(r.covered)}${bar(r.covered)}</td>
+      <td class="num hide-sm">${r.colTotal ? `${r.colDone}/${r.colTotal}` : '-'}</td><td class="num">${r.days || '-'}</td><td class="num">${coins(r.gold)}</td><td class="hide-sm">${blocker}</td></tr>`;
+  }).join('');
+}
+
+// ---------- Detail page ----------
+const HOW = { have: ['You have it', 'ok'], craft: ['Craft', 'gold'], mf: ['Mystic Forge', 'gold'], vendor: ['Vendor', 'buy'], missing: null };
+function nodeHtml(n, r, depth = 0) {
+  let chip;
+  if (n.how === 'missing') {
+    const id = n.id;
+    chip = r.collections.some((c) => c.id === id) ? ['Collection', 'col']
+      : r.blockers.some((b) => b.id === id && b.days) ? ['Time gated', 'warn']
+      : prices.has(id) ? ['Buy on TP', 'buy']
+      : typeof id === 'string' ? ['Currency', ''] : ['Earn in game', 'warn'];
+  } else chip = HOW[n.how];
+  const haveTxt = `${Math.min(n.have, n.need).toLocaleString()} / ${n.need.toLocaleString()}`;
+  const head = `<summary>${item(n.id)} <span class="chip ${n.have >= n.need ? 'ok' : ''}">${haveTxt}</span> <span class="chip ${chip[1]}">${chip[0]}${n.how === 'vendor' && n.vendor ? `: ${esc(n.vendor)}` : ''}</span></summary>`;
+  const kids = n.kids.map((k) => nodeHtml(k, r, depth + 1)).join('');
+  return `<details class="node ${n.kids.length ? '' : 'leaf'}" ${depth < 2 ? 'open' : ''}>${head}${kids}</details>`;
+}
+
+function achHtml(c) {
+  const a = data.ach[c.id];
+  const bits = (a.bits || []).map((b, i) => {
+    const got = c.bits.has(i) || c.done;
+    const label = b[0] === 't' ? esc(b[1]) : b[0] === 'i' ? item(b[1]) : esc(`${b[0] === 's' ? 'Skin' : 'Minipet'} ${b[1]}`);
+    return `<li class="${got ? 'got' : ''}">${got ? '✓ ' : ''}${label}</li>`;
+  }).join('');
+  return `<div class="ach ${c.done ? 'done' : ''}">
+    <div class="row between"><b><a href="${wikiUrl(a.n)}" target="_blank" rel="noopener">${esc(a.n)}</a></b>
+      <span class="chip ${c.done ? 'ok' : 'col'}">${c.done ? 'Done' : `${c.current} / ${c.max}`}</span></div>
+    ${bar(c.current / c.max, 'col')}
+    <p class="note">${esc(a.req)}</p>
+    ${bits ? `<ul class="bits">${bits}</ul>` : ''}</div>`;
+}
+
+function guide(r) {
+  const s = [];
+  const seen = new Set();
+  for (const col of r.collections) for (const c of col.chain) {
+    if (c.done || seen.has(c.id)) continue; seen.add(c.id);
+    s.push(`Finish the achievement <b>${esc(data.ach[c.id].n)}</b> (${c.current}/${c.max}): ${esc(data.ach[c.id].req)}`);
+  }
+  for (const b of r.blockers) s.push(b.days ? `${item(b.id, b.need)}: ${esc(b.why)}, about ${b.days} days. Start this early.` : `Get ${item(b.id, b.need)}: earned in game (not on the Trading Post). The link opens the wiki page on where to get it.`);
+  for (const c of r.currencies) s.push(`Collect ${item(c.id, c.need)} (wallet currency).`);
+  const buy = [...r.plan.missing].filter(([id]) => prices.has(id));
+  if (buy.length) s.push(`Buy on the Trading Post: ${buy.map(([id, n]) => `${n.toLocaleString()} ${esc(name(id))}`).join(', ')} (${coins(buy.reduce((t, [id, n]) => t + n * prices.get(id), 0))}).`);
+  for (const st of r.plan.steps) {
+    const ing = (st.ing || []).map(([id, n]) => `${(n * st.crafts).toLocaleString()} ${esc(name(id))}`).join(', ');
+    const made = st.crafts * (st.out || 1);
+    if (st.src === 'vendor') s.push(`Buy ${item(st.id, made)} from ${esc(st.vendor || 'a vendor')} for ${ing}.`);
+    else if (st.src === 'mf') s.push(`Mystic Forge: ${ing} → ${item(st.id, made)}${st.crafts > 1 ? ` (${st.crafts} forges)` : ''}.`);
+    else s.push(`Craft ${item(st.id, made)}${st.disc?.length ? ` (${esc(st.disc.join(' / '))}${st.rating ? ` ${st.rating}` : ''})` : ''} from ${ing}.`);
+  }
+  return s;
+}
+
+function detail(r) {
+  const key = `done-${r.id}`;
+  const done = new Set(JSON.parse(ls.get(key) || '[]'));
+  const have = [...r.plan.used].sort((a, b) => b[1] - a[1]).map(([id, n]) =>
+    `<tr><td>${item(id, n)}</td><td class="note">${locations(id, account.holdings).map((l) => `${esc(l.where)}: ${l.count.toLocaleString()}`).join('<br>')}</td></tr>`).join('');
+  const buy = [...r.plan.missing].filter(([id]) => prices.has(id)).sort((a, b) => b[1] * prices.get(b[0]) - a[1] * prices.get(a[0]))
+    .map(([id, n]) => `<tr><td>${item(id, n)}</td><td class="num">${coins(n * prices.get(id))}</td></tr>`).join('');
+  const coin = r.plan.missing.get('c1');
+  const chains = r.collections.flatMap((c) => c.chain);
+  const uniq = [...new Map(chains.map((c) => [c.id, c])).values()];
+  const steps = guide(r);
+  $('detail').innerHTML = `
+    <section class="card">
+      <p><a href="#">← Back to the ranking</a></p>
+      <div class="row between"><h2 class="item big">${icon(r.id)}${esc(r.name)}</h2>
+        ${r.owned ? '<span class="chip ok">Already unlocked in your legendary armory</span>' : ''}</div>
+      <div class="stats">
+        <div class="stat"><span>Covered</span><b>${pct(r.covered)}</b>${bar(r.covered)}</div>
+        <div class="stat"><span>Materials owned (by value)</span><b>${pct(r.materials)}</b>${bar(r.materials, 'mat')}</div>
+        <div class="stat"><span>Collection steps</span><b>${r.colTotal ? `${r.colDone} / ${r.colTotal}` : 'None'}</b>${r.colTotal ? bar(r.colDone / r.colTotal, 'col') : ''}</div>
+        <div class="stat"><span>Days (time gates) · gold to buy</span><b>${r.days || 0}d · ${coins(r.gold)}</b></div>
+      </div>
+      ${withKey && !account.progress ? '<p class="note err">Your API key has no "progression" permission, so collection progress shows as not started.</p>' : ''}
+      ${!withKey ? '<p class="note">No API key: this is the plan from zero. Paste a key to see what you already have.</p>' : ''}
+    </section>
+    ${uniq.length ? `<section class="card"><h3>Collections and achievements</h3>${uniq.map(achHtml).join('')}</section>` : ''}
+    <section class="card"><h3>Step-by-step guide</h3>
+      <ol class="guide">${steps.map((t, i) => `<li class="${done.has(i) ? 'done' : ''}"><input type="checkbox" data-step="${i}" ${done.has(i) ? 'checked' : ''} aria-label="Mark step done"><span>${t}</span></li>`).join('')}</ol>
+      <p class="note">Tick steps as you go; ticks are saved in this browser.</p></section>
+    <div class="grid">
+      <section class="card"><h3>You have</h3><div class="scroll"><table><tbody>${have || '<tr><td class="note">Nothing yet.</td></tr>'}</tbody></table></div></section>
+      <section class="card"><h3>You still need to buy (Trading Post)</h3><div class="scroll"><table><tbody>${buy || '<tr><td class="note">Nothing to buy.</td></tr>'}${coin ? `<tr><td>Coin for vendors</td><td class="num">${coins(coin)}</td></tr>` : ''}</tbody></table></div>
+        ${r.currencies.length ? `<h3 style="margin-top:12px">Currencies</h3><ul>${r.currencies.map((c) => `<li>${item(c.id, c.need)}</li>`).join('')}</ul>` : ''}</section>
+    </div>
+    <section class="card"><h3>Full recipe tree</h3><p class="note">Every part with what you have / what it needs. Click a row to fold it.</p>
+      <div class="tree">${nodeHtml(r.plan.tree, r)}</div></section>`;
+  $('detail').querySelectorAll('input[data-step]').forEach((cb) => cb.addEventListener('change', () => {
+    const i = Number(cb.dataset.step);
+    cb.checked ? done.add(i) : done.delete(i);
+    cb.closest('li').classList.toggle('done', cb.checked);
+    ls.set(key, JSON.stringify([...done]));
+  }));
+}
+
+function route() {
+  const m = location.hash.match(/^#\/l\/(\d+)/);
+  const r = m && rows.find((x) => x.id === Number(m[1]));
+  $('keyCard').hidden = !!r; $('listCard').hidden = !!r || !rows.length; $('detail').hidden = !r;
+  if (r) { detail(r); window.scrollTo(0, 0); }
+}
+
+$('go').onclick = () => run(true);
+$('browse').onclick = () => run(false);
+$('key').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(true); });
+$('remember').onchange = () => { if (!$('remember').checked) ls.set('gw2key', null); };
+$('filter').oninput = drawList;
+$('rows').onclick = (e) => {
+  const tr = e.target.closest('tr[data-id]');
+  if (!tr || e.target.closest('a')) return;
+  location.hash = `#/l/${tr.dataset.id}`;
+};
+window.addEventListener('hashchange', route);
+</script>
+<script data-goatcounter="https://noobdaddygg.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
