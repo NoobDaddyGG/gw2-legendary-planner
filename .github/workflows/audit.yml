@@ -1,5 +1,7 @@
 name: Audit dump
 on: workflow_dispatch
+permissions:
+  contents: write
 jobs:
   dump:
     runs-on: ubuntu-latest
@@ -9,5 +11,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node scripts/dump-audit.mjs
-      - uses: actions/upload-artifact@v4
-        with: { name: audit, path: audit/, retention-days: 7 }
+      - name: Commit dump
+        run: |
+          git config user.name "planner-bot"
+          git config user.email "planner-bot@users.noreply.github.com"
+          git add audit && git commit -m "Audit dump (temporary)" && git pull --rebase && git push
