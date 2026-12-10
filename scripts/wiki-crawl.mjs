@@ -1,48 +1,40 @@
-// One-off audit: fetch GW2 wiki wikitext for every legendary, its precursor/gift pages and the
-// collection achievements + collection items they link to. Output audit/wiki.json {title: wikitext}.
+// One-off audit: fetch GW2 wiki wikitext for every legendary and the pages it links to (gifts,
+// precursors, collections, collection items), 4 levels deep. Resumable: state in audit/wiki.json.
 import { readFile, writeFile } from 'node:fs/promises';
 import { sleep } from '../lib/gw2api.mjs';
 const UA = { 'User-Agent': 'gw2-legendary-planner/1.0 (https://github.com/NoobDaddyGG/gw2-legendary-planner)' };
 const R = JSON.parse(await readFile('docs/recipes.json', 'utf8'));
 const A = JSON.parse(await readFile('audit/achievements.json', 'utf8'));
 const I = JSON.parse(await readFile('audit/bititems.json', 'utf8'));
-const achNames = new Set(A.map((a) => a.name));
-const itemNames = new Set([...Object.values(R.items).map((x) => x.n), ...Object.values(I).map((x) => x.name)]);
-const pages = {}, redirects = {}, seen = new Set();
-let queue = R.legendaries.map((id) => R.items[id]?.n).filter(Boolean);
-async function fetchBatch(titles) {
-  const url = 'https://wiki.guildwars2.com/api.php?action=query&format=json&prop=revisions&rvprop=content&rvslots=main&redirects=1&titles=' + encodeURIComponent(titles.join('|'));
-  for (let i = 0; i < 5; i++) {
-    const res = await fetch(url, { headers: UA });
-    if (res.ok) return res.json();
-    console.log('status', res.status); await sleep(10000 * (i + 1));
+const known = new Set([...A.map((a) => a.name), ...Object.values(R.items).map((x) => x.n), ...Object.values(I).map((x) => x.name)]);
+const S = JSON.parse(await readFile('audit/wiki.json', 'utf8').catch(() => 'null')) ||
+  { pages: {}, redirects: {}, done: [], pending: R.legendaries.map((id) => [R.items[id]?.n, 0]).filter((x) => x[0]) };
+const done = new Set(S.done);
+const save = () => writeFile('audit/wiki.json', JSON.stringify({ ...S, done: [...done] }));
+const t0 = Date.now();
+while (S.pending.length && Date.now() - t0 < 50 * 60e3) {
+  const batch = [], depthOf = {};
+  while (S.pending.length && batch.length < 50) { const [t, d] = S.pending.shift(); if (done.has(t) || t in depthOf) continue; batch.push(t); depthOf[t] = d; }
+  if (!batch.length) break;
+  const url = 'https://wiki.guildwars2.com/api.php?action=query&format=json&prop=revisions&rvprop=content&rvslots=main&redirects=1&titles=' + encodeURIComponent(batch.join('|'));
+  const res = await fetch(url, { headers: UA });
+  if (!res.ok) { console.log('status', res.status, 'pending', S.pending.length + batch.length); S.pending.unshift(...batch.map((t) => [t, depthOf[t]])); await save(); await sleep(60000); continue; }
+  const d = await res.json();
+  batch.forEach((t) => done.add(t));
+  const back = {}; for (const r of d.query?.redirects || []) { S.redirects[r.from] = r.to; back[r.to] = r.from; }
+  for (const r of d.query?.normalized || []) back[r.to] = back[r.to] || r.from;
+  for (const p of Object.values(d.query?.pages || {})) {
+    const text = p.revisions?.[0]?.slots?.main?.['*']; if (!text) continue;
+    S.pages[p.title] = text;
+    const depth = depthOf[back[p.title] || p.title] ?? depthOf[p.title] ?? 3;
+    if (depth >= 3) continue;
+    const found = new Set();
+    for (const m of text.matchAll(/\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g)) found.add(m[1].trim());
+    for (const m of text.matchAll(/(?:\||=)\s*([^|{}=\n\[\]]{3,80}?)\s*(?=\||\}\}|\n)/g)) found.add(m[1].trim());
+    for (const t of found) if (known.has(t) && !done.has(t)) S.pending.push([t, depth + 1]);
   }
-  throw new Error('wiki failed');
+  await save();
+  await sleep(4000);
 }
-for (let depth = 0; depth < 4 && queue.length; depth++) {
-  const todo = [...new Set(queue)].filter((t) => !seen.has(t)); queue = [];
-  todo.forEach((t) => seen.add(t));
-  console.log('depth', depth, 'titles', todo.length);
-  for (let i = 0; i < todo.length; i += 50) {
-    const d = await fetchBatch(todo.slice(i, i + 50));
-    for (const r of d.query?.redirects || []) redirects[r.from] = r.to;
-    for (const p of Object.values(d.query?.pages || {})) {
-      const text = p.revisions?.[0]?.slots?.main?.['*'];
-      if (!text) continue;
-      pages[p.title] = text;
-      if (depth >= 3) continue;
-      for (const m of text.matchAll(/\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g)) {
-        const t = m[1].trim();
-        if (achNames.has(t) || itemNames.has(t)) queue.push(t);
-      }
-      // template params such as {{collection table|...}} or item lists: pick up any known names
-      for (const m of text.matchAll(/(?:\||=)\s*([^|{}=\n\[\]]{3,80}?)\s*(?=\||\}\}|\n)/g)) {
-        const t = m[1].trim();
-        if (achNames.has(t) || itemNames.has(t)) queue.push(t);
-      }
-    }
-    await sleep(2000);
-  }
-}
-await writeFile('audit/wiki.json', JSON.stringify({ pages, redirects }));
-console.log('pages', Object.keys(pages).length);
+await save();
+console.log('pages', Object.keys(S.pages).length, 'pending', S.pending.length);
