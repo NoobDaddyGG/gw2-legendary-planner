@@ -1,0 +1,13 @@
+name: Audit dump
+on: workflow_dispatch
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/dump-audit.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: audit, path: audit/, retention-days: 7 }
