@@ -56,14 +56,6 @@
    "perDay": 0.143,
    "how": "Random drop from players and NPCs in WvW."
   },
-  "Spirit of *": {
-   "perDay": 0.143,
-   "how": "Salvaged from the tier II precursor item of this weapon's precursor collection."
-  },
-  "Essence of *": {
-   "perDay": 0.143,
-   "how": "From this weapon's tier III precursor collection."
-  },
   "Gift of the Jungle": {
    "perDay": 0.5,
    "how": "Map completion of Dragon's Stand (the meta must have opened the final area)."
@@ -219,6 +211,10 @@
   "Meteorite Ore": {
    "perDay": 10,
    "how": "Random drop from orichalcum nodes on any map while Astralaria III: The Mechanism is unlocked. Rate is a rough estimate."
+  },
+  "Fractalline Dust": {
+   "perDay": 75,
+   "how": "Fractals of the Mists in quickplay mode: 4-6 per fractal (level 80), plus Fractal Incursion achievements. Needed: 150 + 300 + 450 for the three Recursion achievements. Rate is a rough estimate."
   }
  },
  "currencies": {
@@ -244,9 +240,21 @@
   }
  },
  "containers": {
+  "70435": [
+   76466,
+   "Proof: Finite Result"
+  ],
+  "73201": [
+   73527,
+   "Proof: Upper Bound"
+  ],
   "75982": [
    74682,
    "Tricks and Tips for Mechanical Pistol Crafting"
+  ],
+  "78119": [
+   78259,
+   "Chest of the Tiger"
   ],
   "105171": [
    105311,
@@ -341,5 +349,13 @@
   "Nuhoch Saliva",
   "Deadly Nightshade",
   "Hylek Dart Poison Gland"
- ]
+ ],
+ "extra": {
+  "Incursive Investigation": [
+   [
+    "Fractalline Dust",
+    900
+   ]
+  ]
+ }
 }

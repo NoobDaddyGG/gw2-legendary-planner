@@ -131,7 +131,7 @@ for (const [cid, it] of Object.entries(RD)) {
 }
 // "Salvaged from the Perfected Daysword." on Spirit of ... items.
 for (const [id, v] of Object.entries(await J('audit/leaves.json'))) {
-  const m = (v.desc || '').match(/Salvaged from (?:the |an? )?([^.]+)\./i);
+  const m = (v.desc || '').match(/(?:Salvaged from|Obtained by salvaging) (?:the |an? )?(?:backpack )?([^.]+)\./i);
   if (!m) continue;
   const src = [m[1], `The ${m[1]}`, m[1].replace(/^./, (c) => c.toUpperCase())].find((x) => idOfName.has(x));
   if (src) salvage[id] = idOfName.get(src);
