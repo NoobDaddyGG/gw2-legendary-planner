@@ -106,8 +106,8 @@
   </footer>
 </main>
 <script type="module">
-import { readAccount, locations } from './planner.js?v=13';
-import { rankAll, fetchPrices } from './rank.js?v=13';
+import { readAccount, locations } from './planner.js?v=14';
+import { rankAll, fetchPrices } from './rank.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -156,7 +156,12 @@ async function run(useKey) {
       account = await readAccount(key);
     } else account = { holdings: new Map(), ownedLegendaries: new Set(), progress: null };
     withKey = useKey;
+    // The armory can hold more than one copy of rings and weapons (to equip it in several slots). One
+    // copy counts as owned for the ranking; the detail page says how many copies are unlocked and
+    // that its plan is for another copy.
+    const counts = account.armoryCounts || new Map(), maxOf = (id) => data.armoryMax?.[id] || 1;
     rows = rankAll(data, account.holdings, account.ownedLegendaries, prices, account.progress);
+    for (const r of rows) { r.copies = counts.get(r.id) || 0; r.maxCopies = maxOf(r.id); }
     $('listTitle').textContent = useKey ? 'Your ranking' : 'Ranking for an empty account';
     let msg = useKey ? `Done. ${account.holdings.size.toLocaleString()} different items found in your account.` : 'Showing costs from zero. Paste a key to rank by what you own.';
     if (useKey && !account.progress) msg += ' Your key has no "progression" permission, so collection progress shows as not started.';
@@ -173,7 +178,7 @@ function drawList() {
   const f = $('filter').value.trim().toLowerCase();
   $('rows').innerHTML = rows.map((r, i) => ({ r, i })).filter(({ r }) => !f || r.name.toLowerCase().includes(f)).map(({ r, i }) => {
     const top = r.collections.find((c) => c.done < c.total) ? { col: r.collections.find((c) => c.done < c.total) } : r.blockers[0];
-    const blocker = r.owned ? '<span class="chip ok">Already unlocked</span>'
+    const blocker = r.owned ? `<span class="chip ok">Already unlocked${r.maxCopies > 1 ? ` · ${r.copies}/${r.maxCopies}` : ''}</span>`
       : top?.col ? `<span class="chip col">${esc(name(top.col.id))} collection</span>`
       : top ? `<span class="chip ${top.days === null ? 'warn' : ''}">${esc(name(top.id))}${top.days ? ` · ${top.days}d` : ''}</span>` : '<span class="chip ok">None</span>';
     return `<tr data-id="${r.id}"><td>${i + 1}</td><td>${item(r.id)}</td><td class="num">${pct(r.covered)}${bar(r.covered)}</td>
@@ -221,7 +226,7 @@ function guide(r) {
     if (c.done || seen.has(c.id)) continue; seen.add(c.id);
     s.push(`Finish the achievement <b>${esc(data.ach[c.id].n)}</b> (${c.current}/${c.max}): ${esc(data.ach[c.id].req)}`);
   }
-  for (const b of r.blockers) s.push(b.days ? `${item(b.id, b.need)}: ${esc(b.why)}, about ${b.days} days. Start this early.` : `Get ${item(b.id, b.need)}: earned in game (not on the Trading Post). The link opens the wiki page on where to get it.`);
+  for (const b of r.blockers) s.push(b.days ? `${item(b.id, b.need)}: ${esc(b.why)}, about ${b.days} days. Start this early.` : b.once ? `${item(b.id, b.need)}: ${esc(b.why)}` : `Get ${item(b.id, b.need)}: earned in game (not on the Trading Post). The link opens the wiki page on where to get it.`);
   for (const c of r.currencies) s.push(`Collect ${item(c.id, c.need)} (wallet currency).`);
   const buy = [...r.plan.missing].filter(([id]) => prices.has(id));
   if (buy.length) s.push(`Buy on the Trading Post: ${buy.map(([id, n]) => `${n.toLocaleString()} ${esc(name(id))}`).join(', ')} (${coins(buy.reduce((t, [id, n]) => t + n * prices.get(id), 0))}).`);
@@ -252,7 +257,7 @@ function detail(r) {
     <section class="card">
       <p><a href="#">← Back to the ranking</a></p>
       <div class="row between"><h2 class="item big">${icon(r.id)}${esc(r.name)}</h2>
-        ${r.owned ? '<span class="chip ok">Already unlocked in your legendary armory</span>' : ''}</div>
+        ${r.owned ? `<span class="chip ok">Already unlocked in your legendary armory${r.maxCopies > 1 ? ` (${r.copies} of ${r.maxCopies} copies)` : ''}</span>${r.copies < r.maxCopies ? '<span class="chip">The plan below is for another copy, to use it in more slots at once</span>' : ''}` : ''}</div>
       <div class="stats">
         <div class="stat"><span>Covered</span><b>${pct(r.covered)}</b>${bar(r.covered)}</div>
         <div class="stat"><span>Materials owned (by value)</span><b>${pct(r.materials)}</b>${bar(r.materials, 'mat')}</div>

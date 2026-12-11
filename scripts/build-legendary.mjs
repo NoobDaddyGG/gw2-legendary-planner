@@ -42,6 +42,10 @@ for (const [id, c] of Object.entries(acquire.salvage || {})) addRecipe(map, Numb
 // Collection items traded to an NPC (e.g. 250 Basic Mithril Swords to a Master Weaponsmith), from the wiki.
 for (const [id, t] of Object.entries(acquire.trades || {})) addRecipe(map, Number(id), { src: 'vendor', out: 1, ing: t.ing, vendor: `${t.npc} (trade)` });
 for (const [target, [cont]] of Object.entries(curated.containers)) addRecipe(map, Number(target), { src: 'open', out: 1, ing: [[cont, 1]] });
+// Hand-checked recipes the API and wiki snapshots miss, by target ids (several legendaries share a name,
+// e.g. the three Eikasia weights): extra copies bought from the Mist Stranger after the free first one.
+for (const r of curated.recipes || []) for (const t of r.targets) addRecipe(map, t, { src: r.src, out: 1, vendor: r.vendor, note: r.note,
+  ing: r.ing.map(([n, k]) => { if (!idByName.has(n)) throw new Error(`curated recipe: unknown ${n}`); return [idByName.get(n), k]; }) });
 // The containers bring new items into the trees (Agaleus, Gift of the Seas, ...): name them before vendors.
 tree = closure([...legendaries, ...extraRoots], map);
 for (const [id, v] of await names(treeIds(tree).filter((id) => !info.has(id)))) { info.set(id, v); if (!idByName.has(v.name)) idByName.set(v.name, id); }
@@ -52,12 +56,13 @@ legendaries = legendaries.filter((id) => !curated.hide.includes(info.get(id)?.na
 let vendor = 0;
 const unknownCost = new Set();
 for (const [item, offers] of JSON.parse(await readFile(new URL('../docs/vendors.json', import.meta.url), 'utf8'))) {
-  for (const [out, cost, who] of offers) {
+  for (const [out, cost, who, rebuyName] of offers) {
     const COIN = { Gold: 10000, Silver: 100, Copper: 1 };
     const ing = cost.map(([n, c]) => (COIN[c] ? ['c1', n * COIN[c]] : [idByName.get(c), n]));
     if (!idByName.has(item)) continue;
     if (ing.some(([i]) => i == null)) { for (const [n, c] of cost) if (!idByName.has(c) && !COIN[c]) unknownCost.add(c); continue; }
-    addRecipe(map, idByName.get(item), { src: 'vendor', out, ing, vendor: who, ...(curated.vendorNotes?.[item] ? { note: curated.vendorNotes[item] } : {}) });
+    // Re-buy offers (Grandmaster Craftsman Hobbs) only sell after the collection that first gives the item.
+    addRecipe(map, idByName.get(item), { src: 'vendor', out, ing, vendor: who, ...(rebuyName ? { rebuy: rebuyName } : {}), ...(curated.vendorNotes?.[item] ? { note: curated.vendorNotes[item] } : {}) });
     vendor++;
   }
 }
@@ -86,6 +91,13 @@ for (let i = 0; i < achIds.length; i += 200) {
   await sleep(250);
 }
 console.log('achievements', achList.length, 'skipped', achSkipped);
+// Re-buy vendor offers name the collection they need: turn the name into its achievement id.
+const achIdByName = new Map(achList.map((a) => [a.name, a.id]));
+for (const [id, rs] of Object.entries(recipes)) recipes[id] = rs.filter((r) => {
+  if (typeof r.rebuy !== 'string') return true;
+  r.rebuy = achIdByName.get(r.rebuy);
+  return r.rebuy != null;
+});
 const { ach, achFor } = linkAchievements(achList, treeIds(tree));
 // Hand-checked collection data (docs/acquire.json): sub-collections, how-to text per row, extra costs,
 // collections that give a legendary directly (rewards the API does not list).
@@ -110,8 +122,11 @@ for (const [id, v] of await names(bitItems)) info.set(id, v);
 
 for (const [id, n] of Object.entries(acquire.hidden || {})) if (!info.has(Number(id))) info.set(Number(id), { name: n });
 const noRecipe = legendaries.filter((id) => !recipes[id] && !achFor[id]);
+// How many copies the legendary armory holds per item (rings and one-handed weapons: 2, sigils/runes more).
+const armoryMax = Object.fromEntries((await get(`${API}/legendaryarmory?ids=all`)).data.filter((a) => a.max_count > 1 && legendaries.includes(a.id)).map((a) => [a.id, a.max_count]));
 const out = {
   updated: new Date().toISOString(),
+  armoryMax,
   sources: { official_recipe_outputs: officialCount, mf_recipes: mf, vendor_offers: vendor },
   legendaries,
   no_recipe: noRecipe, // legendaries with no known recipe (e.g. reward-only): reported, not hidden
@@ -120,9 +135,10 @@ const out = {
   achFor,
   earned: acquire.earned || {}, // item id -> { perDay, how }: earned in game, time gated
   extra: acquire.extra || {},
-  needs: acquire.needs || {},
+  needs: { ...(acquire.needs || {}), ...Object.fromEntries((curated.recipes || []).flatMap((r) => (r.needs ? r.targets.map((t) => [t, r.needs]) : []))) },
   tradeFor: acquire.tradeFor || {}, // achievement id -> { item id: [[item, count]] }: that collection's own trade price   // item id -> [achievement ids] a vendor wants done before it sells the item   // achievement id -> [[item, count]]: costs besides the collection items
-  items: Object.fromEntries([...info].map(([id, v]) => [id, { n: v.name, i: v.icon, r: v.rarity }])),
+  // Legendaries that share a name (Eikasia, Selachimorpha in three armour weights) get the weight added.
+  items: Object.fromEntries([...info].map(([id, v]) => [id, { n: v.weight && legendaries.some((l) => l !== id && info.get(l)?.name === v.name) && legendaries.includes(id) ? `${v.name} (${v.weight})` : v.name, i: v.icon, r: v.rarity }])),
 };
 // Currency names (wallet ingredients are 'c<id>') so the page can label karma, shards, etc.
 for (const c of currencies) out.items[`c${c.id}`] = { n: c.name, i: c.icon };

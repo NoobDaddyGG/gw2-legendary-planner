@@ -16,18 +16,20 @@ const rewardsOf = new Map(A.map((a) => [a.name, new Set((a.rewards || []).filter
 const rebuy = (item, req) => req.split('; ').some((n) => (idsOf.get(item) || []).some((i) => rewardsOf.get(n)?.has(i)));
 let rebuys = 0;
 for (const [item, offers] of Object.entries(smw)) for (const o of offers) {
-  if (o.req && rebuy(item, o.req)) { rebuys++; continue; }
+  // Kept, but marked with the collection: only usable once that collection is done (planner rule).
+  const rb = o.req ? o.req.split('; ').find((n) => (idsOf.get(item) || []).some((i) => rewardsOf.get(n)?.has(i))) : null;
+  if (rb) rebuys++;
   if (!o.cost.length || o.cost.some(([v, c]) => !c || !Number.isFinite(v))) continue;
-  (map.get(item) || map.set(item, []).get(item)).push([o.qty, o.cost, o.vendor]);
+  (map.get(item) || map.set(item, []).get(item)).push(rb ? [o.qty, o.cost, o.vendor, rb] : [o.qty, o.cost, o.vendor]);
 }
 let dropped = 0; const out = [];
 for (const [item, offers] of map) {
   const seen = new Set(), keep = [];
-  for (const [q, cost, v] of offers) {
+  for (const [q, cost, v, rb] of offers) {
     if (BAD_VENDOR.test(v) || cost.some(([, c]) => BAD_COST.test(c))) { dropped++; continue; }
-    const k = q + JSON.stringify(cost); if (seen.has(k)) continue; seen.add(k); keep.push([q, cost, v]);
+    const k = q + JSON.stringify(cost) + (rb || ''); if (seen.has(k)) continue; seen.add(k); keep.push(rb ? [q, cost, v, rb] : [q, cost, v]);
   }
   if (keep.length) out.push([item, keep]);
 }
 await writeFile('docs/vendors.json', JSON.stringify(out));
-console.log('items', out.length, 'dropped offers', dropped, 're-buy offers', rebuys);
+console.log('items', out.length, 'dropped offers', dropped, 're-buy offers (kept, gated)', rebuys);

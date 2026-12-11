@@ -1,5 +1,5 @@
 // Ranks every legendary for one account: days to finish first (time gates), then gold.
-import { plan, unitCosts } from './planner.js?v=13';
+import { plan, unitCosts } from './planner.js?v=14';
 
 // Time gates, matched by item name. Rates are per account and are estimates for a regular player.
 // daily: crafting limit per day. perDay: typical earn rate per day. Leaves with no price and
@@ -89,6 +89,9 @@ export function bestChain(data, itemId, progress, need = 1) {
     // For an item earned in game anyway (Charged Quartz Crystal), only legendary collections count,
     // not every achievement that happens to give a few (a Halloween one).
     if (data.earned?.[itemId] && !data.ach[a]?.leg) continue;
+    // Done: its reward was already given. If the item is still missing, it went into something else,
+    // so this collection is no longer a source (a re-buy vendor or another route has to be used).
+    if (progress?.get(Number(a))?.done) continue;
     const got = (data.ach[a]?.reward || []).find(([i]) => Number(i) === Number(itemId))?.[1] || 0;
     if (got < need) continue;
     const chain = achChain(data, a).map((id) => ({ id, ...achProgress(data, id, progress) }));
@@ -105,7 +108,19 @@ export function achProgress(data, id, progress) {
   return { done: !!m?.done, current: m?.done ? max : Math.min(m?.current || 0, max), max, bits: new Set(m?.bits || []) };
 }
 
-export function rankAll(data, holdings, owned, prices, progress = null) {
+export function rankAll(data0, holdings, owned, prices, progress = null) {
+  // Re-buy offers (Grandmaster Craftsman Hobbs sells a collection's reward again) only count once that
+  // collection is done; before that the item comes from the collection itself.
+  const data = { ...data0, recipes: Object.fromEntries(Object.entries(data0.recipes).map(([i, rs]) =>
+    [i, rs.some((r) => r.rebuy) ? rs.filter((r) => !r.rebuy || progress?.get(r.rebuy)?.done) : rs])) };
+  // A reward box whose collection is done and that the account no longer holds is gone: drop "open it"
+  // where the item has another way (Solution: Upper Bound from the Aetherblade Quartermaster).
+  if (progress) for (const [i, rs] of Object.entries(data.recipes)) {
+    if (rs.length < 2) continue;
+    const gone = (r) => r.src === 'open' && r.ing.every(([c]) => !data.recipes[c] && !prices.has(c) && !(holdings.get(c)?.total > 0)
+      && (data.achFor?.[c] || []).length && data.achFor[c].every((a) => progress.get(Number(a))?.done));
+    if (rs.some(gone) && !rs.every(gone)) data.recipes[i] = rs.filter((r) => !gone(r));
+  }
   const name = (id) => data.items[id]?.n || String(id);
   const cost = unitCosts(data.recipes, prices);
   const rows = [];
@@ -123,7 +138,16 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
     const base = new Map(prices);
     base.delete(id);
     for (const r of data.recipes[id] || []) if (r.src === 'open') for (const [i] of r.ing) base.delete(i);
-    const p1 = plan(id, data.recipes, holdings, undefined, base, { earned: data.earned });
+    // One free copy from an achievement's choice box (Eikasia: pick light, medium or heavy). Extra copies
+    // come from a vendor. Achievement not done, or its box still unopened: use the box. Done and the
+    // box used on another weight: use the vendor.
+    let recipes = data.recipes;
+    const opens = (data.recipes[id] || []).filter((r) => r.src === 'open' && r.ing.some(([c]) => data.achFor?.[c]));
+    if (opens.length && (data.recipes[id] || []).some((r) => r.src === 'vendor')) {
+      const used = opens.every((r) => r.ing.every(([c]) => (data.achFor[c] || []).some((a) => progress?.get(Number(a))?.done) && !(holdings.get(c)?.total > 0)));
+      recipes = { ...data.recipes, [id]: data.recipes[id].filter((r) => (used ? !opens.includes(r) : r.src !== 'vendor')) };
+    }
+    const p1 = plan(id, recipes, holdings, undefined, base, { earned: data.earned });
     const inTree = new Set();
     const mark = (n) => { inTree.add(n.id); n.kids.forEach(mark); };
     mark(p1.tree);
@@ -151,12 +175,12 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
         own.forEach((c) => seen.add(c.id));
         for (const [x, k] of chainCost(data, own, progress, prices, inTree)) goal.set(x, (goal.get(x) || 0) + k);
       }
-      const recipes = { ...data.recipes, goal: [{ src: 'goal', out: 1, ing: [...goal] }] };
+      const goalRecipes = { ...recipes, goal: [{ src: 'goal', out: 1, ing: [...goal] }] };
       // Items a chosen collection gives cost nothing here (the collection's materials are in the goal),
       // so a part made from them is crafted, not bought (Fledgling Constellation for Wages of Stars).
       const pr = new Map(base);
       for (const r of routes) pr.set(r.id, 0);
-      p = plan('goal', recipes, holdings, undefined, pr, { earned: data.earned });
+      p = plan('goal', goalRecipes, holdings, undefined, pr, { earned: data.earned });
       p.steps = p.steps.filter((s) => s.id !== 'goal');
       p.extraTree = p.tree.kids.slice(1);
       p.tree = p.tree.kids[0];
@@ -180,6 +204,11 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
       else if (i === 'c1') { gold += n; needValue += n; }
       else if (prices.has(i)) { gold += n * prices.get(i); needValue += n * prices.get(i); }
       else if (typeof i === 'string') currencies.push({ id: i, need: n });
+      else if ((data.achFor?.[i] || []).length && data.achFor[i].every((a) => progress?.get(Number(a))?.done)) {
+        // One-time collection reward the account already received: it was used for something else.
+        const by = data.achFor[i].map((a) => data.ach[a]?.n).filter(Boolean).join(' / ');
+        blockers.push({ id: i, need: n, once: true, why: `Given once by the ${by} collection, which you have completed. Check your bank, bags and characters. If it was used, it cannot be earned again.`, days: null });
+      }
       else blockers.push({ id: i, need: n, why: 'Earned in game (not on the Trading Post): see the wiki for where to get it', days: null });
     }
     for (const s of p.steps) {

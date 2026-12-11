@@ -215,6 +215,10 @@
   "Fractalline Dust": {
    "perDay": 75,
    "how": "Fractals of the Mists in quickplay mode: 4-6 per fractal (level 80), plus Fractal Incursion achievements. Needed: 150 + 300 + 450 for the three Recursion achievements. Rate is a rough estimate."
+  },
+  "Fractalline Spark": {
+   "perDay": 0.5,
+   "how": "Repeatable achievement Incursive Investigation: Infinite Recursion (150 Fractalline Dust, about 30 quickplay fractals; the first 5 a week count double). Rate is a rough estimate."
   }
  },
  "currencies": {
@@ -361,5 +365,39 @@
  "_collDays": "Play days for long collections where the 8-steps-a-day estimate is far off. Rough estimates.",
  "collDays": {
   "Seasons of the Dragons": 48
- }
+ },
+ "_recipes": "Hand-checked recipes by target ids (wiki). Eikasia: first pair free from Incursive Investigation (choice box), extra weights bought from the Mist Stranger.",
+ "recipes": [
+  {
+   "targets": [
+    105171,
+    105293,
+    105317
+   ],
+   "src": "vendor",
+   "vendor": "Mist Stranger",
+   "note": "Fractal Incursion Conference: gold-star instance just west of the Fractals portal in Lion's Arch. For extra weights after the free pair from Incursive Investigation; one per weight.",
+   "ing": [
+    [
+     "Gift of Magical Prosperity",
+     1
+    ],
+    [
+     "Gift of Mighty Prosperity",
+     1
+    ],
+    [
+     "Icy Runestone",
+     200
+    ],
+    [
+     "Fractalline Spark",
+     1
+    ]
+   ],
+   "needs": [
+    8826
+   ]
+  }
+ ]
 }

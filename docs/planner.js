@@ -49,8 +49,9 @@ export function collectHoldings({ materials = [], bank = [], shared = [], wallet
     for (const e of c.equipment || []) add(e.id, 1, `${c.name} (equipped)`);
   }
   for (const d of delivery?.items || []) add(d.id, d.count, 'Trading Post pickup');
-  const owned = new Set((armory || []).map((a) => a.id));
-  return { holdings: h, ownedLegendaries: owned };
+  // Copies unlocked per legendary (the armory holds up to 2 of a ring or one-handed weapon, more runes/sigils).
+  const armoryCounts = new Map((armory || []).map((a) => [a.id, a.count || 1]));
+  return { holdings: h, ownedLegendaries: new Set(armoryCounts.keys()), armoryCounts };
 }
 
 // ---------- 2. Have vs need (top-down) ----------
