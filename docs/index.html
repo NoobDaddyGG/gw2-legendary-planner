@@ -106,8 +106,8 @@
   </footer>
 </main>
 <script type="module">
-import { readAccount, locations } from './planner.js?v=16';
-import { rankAll, fetchPrices } from './rank.js?v=16';
+import { readAccount, locations } from './planner.js?v=17';
+import { rankAll, fetchPrices } from './rank.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,7 +138,7 @@ const status = (msg, err) => { $('status').innerHTML = err ? `<span class="err">
 async function load() {
   if (data) return;
   status('Loading recipes and Trading Post prices...');
-  data = await fetch(`recipes.json?v=16&h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
+  data = await fetch(`recipes.json?v=17&h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
   $('updated').textContent = new Date(data.updated).toLocaleDateString();
   prices = await fetchPrices(data);
 }
@@ -156,17 +156,9 @@ async function run(useKey) {
       account = await readAccount(key);
     } else account = { holdings: new Map(), ownedLegendaries: new Set(), progress: null };
     withKey = useKey;
-    // The armory can hold more than one copy of rings and weapons (to equip it in several slots). One
-    // copy counts as owned for the ranking; the detail page says how many copies are unlocked and
-    // that its plan is for another copy.
-    const counts = account.armoryCounts || new Map(), maxOf = (id) => data.armoryMax?.[id] || 1;
-    rows = rankAll(data, account.holdings, account.ownedLegendaries, prices, account.progress);
-    for (const r of rows) {
-      r.copies = counts.get(r.id) || 0; r.maxCopies = maxOf(r.id);
-      // Every copy the armory allows is unlocked (Aurora: 1): nothing left to plan.
-      r.complete = r.owned && r.copies >= r.maxCopies;
-      if (r.complete) { r.covered = 1; r.days = 0; r.gold = 0; }
-    }
+    // The armory can hold more than one copy of rings and weapons: rankAll marks a legendary complete
+    // only when every copy is unlocked; otherwise its plan is for the next copy.
+    rows = rankAll(data, account.holdings, account.ownedLegendaries, prices, account.progress, account.armoryCounts);
     $('listTitle').textContent = useKey ? 'Your ranking' : 'Ranking for an empty account';
     let msg = useKey ? `Done. ${account.holdings.size.toLocaleString()} different items found in your account.` : 'Showing costs from zero. Paste a key to rank by what you own.';
     if (useKey && !account.progress) msg += ' Your key has no "progression" permission, so collection progress shows as not started.';

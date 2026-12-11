@@ -1,5 +1,5 @@
 // Ranks every legendary for one account: days to finish first (time gates), then gold.
-import { plan, unitCosts } from './planner.js?v=16';
+import { plan, unitCosts } from './planner.js?v=17';
 
 // Time gates, matched by item name. Rates are per account and are estimates for a regular player.
 // daily: crafting limit per day. perDay: typical earn rate per day. Leaves with no price and
@@ -108,7 +108,9 @@ export function achProgress(data, id, progress) {
   return { done: !!m?.done, current: m?.done ? max : Math.min(m?.current || 0, max), max, bits: new Set(m?.bits || []) };
 }
 
-export function rankAll(data0, holdings, owned, prices, progress = null) {
+// counts: Map(id -> copies unlocked in the legendary armory), optional. A legendary with every copy the
+// armory allows (data.armoryMax, default 1) is complete: 100% covered, nothing to plan.
+export function rankAll(data0, holdings, owned, prices, progress = null, counts = null) {
   // Re-buy offers (Grandmaster Craftsman Hobbs sells a collection's reward again) only count once that
   // collection is done; before that the item comes from the collection itself.
   const data = { ...data0, recipes: Object.fromEntries(Object.entries(data0.recipes).map(([i, rs]) =>
@@ -239,6 +241,12 @@ export function rankAll(data0, holdings, owned, prices, progress = null) {
     if (p.missing.size && covered > 0.99) covered = 0.99;
     rows.push({ id, name: name(id), owned: owned.has(id), days, colDays, gold: Math.round(gold), covered, materials: mat,
       collections, colDone, colTotal, unknown: blockers.filter((b) => b.days === null).length, blockers, currencies, plan: p });
+  }
+  for (const r of rows) {
+    r.copies = counts?.get(r.id) || (r.owned ? 1 : 0);
+    r.maxCopies = data0.armoryMax?.[r.id] || 1;
+    r.complete = r.owned && r.copies >= r.maxCopies;
+    if (r.complete) Object.assign(r, { covered: 1, materials: 1, days: 0, gold: 0, unknown: 0, blockers: [], currencies: [] });
   }
   // Not owned first; fully known plans first; fewest days; fewest unknown-source items; then least gold.
   rows.sort((a, b) => a.owned - b.owned || (a.unknown > 0) - (b.unknown > 0) || a.days - b.days || a.unknown - b.unknown || a.gold - b.gold);
