@@ -138,7 +138,7 @@ const status = (msg, err) => { $('status').innerHTML = err ? `<span class="err">
 async function load() {
   if (data) return;
   status('Loading recipes and Trading Post prices...');
-  data = await fetch(`recipes.json?h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
+  data = await fetch(`recipes.json?v=14&h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
   $('updated').textContent = new Date(data.updated).toLocaleDateString();
   prices = await fetchPrices(data);
 }
