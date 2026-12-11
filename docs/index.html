@@ -106,8 +106,8 @@
   </footer>
 </main>
 <script type="module">
-import { readAccount, locations } from './planner.js?v=14';
-import { rankAll, fetchPrices } from './rank.js?v=14';
+import { readAccount, locations } from './planner.js?v=15';
+import { rankAll, fetchPrices } from './rank.js?v=15';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,7 +138,7 @@ const status = (msg, err) => { $('status').innerHTML = err ? `<span class="err">
 async function load() {
   if (data) return;
   status('Loading recipes and Trading Post prices...');
-  data = await fetch(`recipes.json?v=14&h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
+  data = await fetch(`recipes.json?v=15&h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
   $('updated').textContent = new Date(data.updated).toLocaleDateString();
   prices = await fetchPrices(data);
 }
@@ -179,7 +179,7 @@ function drawList() {
   $('rows').innerHTML = rows.map((r, i) => ({ r, i })).filter(({ r }) => !f || r.name.toLowerCase().includes(f)).map(({ r, i }) => {
     const top = r.collections.find((c) => c.done < c.total) ? { col: r.collections.find((c) => c.done < c.total) } : r.blockers[0];
     const blocker = r.owned ? `<span class="chip ok">Already unlocked${r.maxCopies > 1 ? ` · ${r.copies}/${r.maxCopies}` : ''}</span>`
-      : top?.col ? `<span class="chip col">${esc(name(top.col.id))} collection</span>`
+      : top?.col ? `<span class="chip col">${esc(data.ach[(top.col.chain.find((x) => !x.done) || top.col.chain.at(-1)).id]?.n || name(top.col.id))}</span>`
       : top ? `<span class="chip ${top.days === null ? 'warn' : ''}">${esc(name(top.id))}${top.days ? ` · ${top.days}d` : ''}</span>` : '<span class="chip ok">None</span>';
     return `<tr data-id="${r.id}"><td>${i + 1}</td><td>${item(r.id)}</td><td class="num">${pct(r.covered)}${bar(r.covered)}</td>
       <td class="num hide-sm">${r.colTotal ? `${r.colDone}/${r.colTotal}` : '-'}</td><td class="num">${r.days || '-'}</td><td class="num">${coins(r.gold)}</td><td class="hide-sm">${blocker}</td></tr>`;
