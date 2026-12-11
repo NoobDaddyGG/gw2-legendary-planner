@@ -6,7 +6,17 @@ const BAD_COST = /Choice Chest|WvW Tournament Claim Ticket|^Gem$|Renown Chest/;
 const cur = JSON.parse(await readFile(process.argv[2] || 'docs/vendors.json', 'utf8'));
 const smw = JSON.parse(await readFile('audit/vendor-offers.json', 'utf8'));
 const map = new Map(cur.map(([n, o]) => [n, o]));
+// Re-buy offers: a vendor that sells a collection's reward again only after that collection is done
+// (Grandmaster Craftsman Hobbs). The first copy still comes from the collection, so drop them.
+const A = JSON.parse(await readFile('audit/achievements.json', 'utf8'));
+const R = JSON.parse(await readFile('docs/recipes.json', 'utf8'));
+const idsOf = new Map();
+for (const [i, v] of Object.entries(R.items)) (idsOf.get(v.n) || idsOf.set(v.n, []).get(v.n)).push(Number(i));
+const rewardsOf = new Map(A.map((a) => [a.name, new Set((a.rewards || []).filter((r) => r.type === 'Item').map((r) => r.id))]));
+const rebuy = (item, req) => req.split('; ').some((n) => (idsOf.get(item) || []).some((i) => rewardsOf.get(n)?.has(i)));
+let rebuys = 0;
 for (const [item, offers] of Object.entries(smw)) for (const o of offers) {
+  if (o.req && rebuy(item, o.req)) { rebuys++; continue; }
   if (!o.cost.length || o.cost.some(([v, c]) => !c || !Number.isFinite(v))) continue;
   (map.get(item) || map.set(item, []).get(item)).push([o.qty, o.cost, o.vendor]);
 }
@@ -20,4 +30,4 @@ for (const [item, offers] of map) {
   if (keep.length) out.push([item, keep]);
 }
 await writeFile('docs/vendors.json', JSON.stringify(out));
-console.log('items', out.length, 'dropped offers', dropped);
+console.log('items', out.length, 'dropped offers', dropped, 're-buy offers', rebuys);

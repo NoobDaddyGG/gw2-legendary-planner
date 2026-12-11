@@ -161,12 +161,12 @@
    "how": "Heart of Thorns: salvage Reclaimed weapons, Verdant Brink chests. Rate is a rough estimate."
   },
   "Chromatic Sap": {
-   "perDay": 10,
-   "how": "Secrets of the Obscure: Skywatch events and gathering with Resourcefulness. Rate is a rough estimate."
+   "perDay": 100,
+   "how": "Visions of Eternity, Shipwreck Strand: buy at Castoran renown vendors for 5 Aether-Rich Sap each (Shipwreck Strand events), or gather with Resourcefulness. Rate is a rough estimate."
   },
   "Raw Enchanting Stone": {
-   "perDay": 10,
-   "how": "Janthir Wilds: events and gathering in Starlit Weald. Rate is a rough estimate."
+   "perDay": 100,
+   "how": "Visions of Eternity, Starlit Weald: buy at Castoran renown vendors for 5 Antiquated Ducats each (Castora events), or gather with Resourcefulness. Rate is a rough estimate."
   },
   "Curious Mursaat Remnants": {
    "perDay": 40,
@@ -233,6 +233,14 @@
   "Provisioner Token": {
    "perDay": 8,
    "why": "Faction provisioners (daily limited)"
+  },
+  "Aether-Rich Sap": {
+   "perDay": 500,
+   "why": "Visions of Eternity: Shipwreck Strand events. Rate is a rough estimate."
+  },
+  "Antiquated Ducat": {
+   "perDay": 500,
+   "why": "Visions of Eternity: Castora events. Rate is a rough estimate."
   }
  },
  "containers": {

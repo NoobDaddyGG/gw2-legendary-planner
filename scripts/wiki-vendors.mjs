@@ -3,7 +3,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { sleep } from '../lib/gw2api.mjs';
 const UA = { 'User-Agent': 'gw2-legendary-planner/1.0 (https://github.com/NoobDaddyGG/gw2-legendary-planner)' };
 const L = JSON.parse(await readFile('audit/leaves.json', 'utf8'));
-const names = [...new Set(Object.values(L).map((v) => v.n))];
+const R = JSON.parse(await readFile('docs/recipes.json', 'utf8'));
+// Leaves of the current trees too (items with no recipe), not only the first audit's leaves.
+const names = [...new Set([...Object.values(L).map((v) => v.n), ...Object.entries(R.items).filter(([i]) => !R.recipes[i]).map(([, v]) => v.n)])];
 const out = JSON.parse(await readFile('audit/vendor-offers.json', 'utf8').catch(() => '{}'));
 const todo = names.filter((n) => !(n in out));
 for (let i = 0; i < todo.length; i += 12) {

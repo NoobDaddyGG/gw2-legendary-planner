@@ -118,7 +118,12 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
     // Pass 2+: one plan for the legendary plus every chosen collection's materials, so they share the
     // account's materials. Items that come from a collection are not bought. Collection materials can
     // need other collections (Astralaria II asks for The Device from Astralaria I), so repeat.
-    const p1 = plan(id, data.recipes, holdings, undefined, prices, { earned: data.earned });
+    // The legendary is made, never bought whole: no Trading Post price for it or for the container
+    // it is opened from (Aetheric Anchor for Ancora).
+    const base = new Map(prices);
+    base.delete(id);
+    for (const r of data.recipes[id] || []) if (r.src === 'open') for (const [i] of r.ing) base.delete(i);
+    const p1 = plan(id, data.recipes, holdings, undefined, base, { earned: data.earned });
     const inTree = new Set();
     const mark = (n) => { inTree.add(n.id); n.kids.forEach(mark); };
     mark(p1.tree);
@@ -147,8 +152,10 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
         for (const [x, k] of chainCost(data, own, progress, prices, inTree)) goal.set(x, (goal.get(x) || 0) + k);
       }
       const recipes = { ...data.recipes, goal: [{ src: 'goal', out: 1, ing: [...goal] }] };
-      const pr = new Map(prices);
-      for (const r of routes) pr.delete(r.id);
+      // Items a chosen collection gives cost nothing here (the collection's materials are in the goal),
+      // so a part made from them is crafted, not bought (Fledgling Constellation for Wages of Stars).
+      const pr = new Map(base);
+      for (const r of routes) pr.set(r.id, 0);
       p = plan('goal', recipes, holdings, undefined, pr, { earned: data.earned });
       p.steps = p.steps.filter((s) => s.id !== 'goal');
       p.extraTree = p.tree.kids.slice(1);
