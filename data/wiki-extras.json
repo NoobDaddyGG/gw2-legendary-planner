@@ -1,0 +1,450 @@
+{
+ "Twilight II: The Perfected Nightsword": [
+  [
+   "Mithril Greatsword Blade",
+   240
+  ],
+  [
+   "Mithril Greatsword Hilt",
+   240
+  ]
+ ],
+ "The Bifrost III: The Legend": [
+  [
+   "Canvas",
+   6
+  ],
+  [
+   "Paint Brush",
+   6
+  ],
+  [
+   "Quartz Crystal",
+   7
+  ],
+  [
+   "Crystal Lodestone",
+   1
+  ],
+  [
+   "Ruby Crystal",
+   1
+  ],
+  [
+   "Opal Crystal",
+   1
+  ],
+  [
+   "Beryl Crystal",
+   1
+  ],
+  [
+   "Charged Quartz Crystal",
+   1
+  ],
+  [
+   "Emerald Crystal",
+   1
+  ],
+  [
+   "Sapphire Crystal",
+   1
+  ],
+  [
+   "Potent Master Tuning Crystal",
+   1
+  ]
+ ],
+ "The Minstrel II: The Perfected Focus": [
+  [
+   "Basic Elder Focus",
+   250
+  ]
+ ],
+ "The Juggernaut II: The Perfected Hammer": [
+  [
+   "Deldrimor Steel Hammer Head",
+   5
+  ],
+  [
+   "Large Spiritwood Haft",
+   5
+  ]
+ ],
+ "Sunrise II: The Perfected Daysword": [
+  [
+   "Basic Mithril Greatsword",
+   250
+  ],
+  [
+   "Mithril Greatsword Blade",
+   240
+  ],
+  [
+   "Mithril Greatsword Hilt",
+   240
+  ]
+ ],
+ "The Moot II: The Perfected Mace": [
+  [
+   "Basic Mithril Mace",
+   250
+  ],
+  [
+   "Small Green Haft",
+   10
+  ],
+  [
+   "Small Soft Haft",
+   10
+  ],
+  [
+   "Small Seasoned Haft",
+   10
+  ],
+  [
+   "Small Hard Haft",
+   10
+  ],
+  [
+   "Small Elder Haft",
+   10
+  ],
+  [
+   "Small Ancient Haft",
+   10
+  ],
+  [
+   "Small Spiritwood Haft",
+   3
+  ]
+ ],
+ "Bolt II: The Perfected Sword": [
+  [
+   "Basic Mithril Sword",
+   250
+  ]
+ ],
+ "The Moot III: The Energizer": [
+  [
+   "Draught of Hunter's Ale",
+   3
+  ],
+  [
+   "Fireworks",
+   4
+  ]
+ ],
+ "The Dreamer III: The Lover": [
+  [
+   "Superior Sigil of Dreams",
+   3
+  ]
+ ],
+ "The Juggernaut III: The Colossus": [
+  [
+   "Bottle of Experimental Ooze Booze",
+   1
+  ],
+  [
+   "Growth Tonic",
+   1
+  ],
+  [
+   "Stick of Mystery Meat",
+   1
+  ],
+  [
+   "Petri Dish Delight",
+   1
+  ],
+  [
+   "Murrellow Stimulant Snack",
+   1
+  ],
+  [
+   "Experimental Remnant",
+   1
+  ],
+  [
+   "Grumble Cake",
+   1
+  ]
+ ],
+ "Bolt III: Zap": [
+  [
+   "Charged Quartz Crystal",
+   9
+  ]
+ ],
+ "The Predator II: The Perfected Rifle": [
+  [
+   "Basic Mithril Rifle",
+   250
+  ],
+  [
+   "Bronze Rifle Barrel",
+   5
+  ],
+  [
+   "Iron Rifle Barrel",
+   5
+  ],
+  [
+   "Steel Rifle Barrel",
+   5
+  ],
+  [
+   "Darksteel Rifle Barrel",
+   5
+  ],
+  [
+   "Mithril Rifle Barrel",
+   5
+  ],
+  [
+   "Orichalcum Rifle Barrel",
+   5
+  ],
+  [
+   "Deldrimor Steel Rifle Barrel",
+   1
+  ],
+  [
+   "Green Rifle Stock",
+   5
+  ],
+  [
+   "Soft Rifle Stock",
+   5
+  ],
+  [
+   "Seasoned Rifle Stock",
+   5
+  ],
+  [
+   "Hard Rifle Stock",
+   5
+  ],
+  [
+   "Elder Rifle Stock",
+   5
+  ],
+  [
+   "Ancient Rifle Stock",
+   5
+  ],
+  [
+   "Spiritwood Rifle Stock",
+   1
+  ]
+ ],
+ "Quip III: Chaos Gun": [
+  [
+   "Superior Sigil of Mischief",
+   4
+  ],
+  [
+   "Trickster's Cream Pie",
+   11
+  ],
+  [
+   "Confetti Pouch",
+   9
+  ]
+ ],
+ "Nevermore IV: The Raven Spirit": [
+  [
+   "Vision Crystal",
+   1
+  ]
+ ],
+ "Chuka and Champawat IV: Baby Book": [
+  [
+   "Crude Leather Book",
+   1
+  ],
+  [
+   "Tiger Nesting Materials",
+   1
+  ],
+  [
+   "Heat Stone",
+   1
+  ],
+  [
+   "Artificial Tiger Milk",
+   1
+  ],
+  [
+   "Nutritional Tiger Milk",
+   1
+  ],
+  [
+   "Infused Tiger Milk",
+   1
+  ],
+  [
+   "Tiger Food",
+   1
+  ],
+  [
+   "Nutritional Tiger Food",
+   1
+  ],
+  [
+   "Infused Tiger Food",
+   1
+  ],
+  [
+   "Tough Leather Ball",
+   1
+  ],
+  [
+   "Tiger Scratching Post",
+   1
+  ],
+  [
+   "Tiger Pole",
+   1
+  ],
+  [
+   "Tiger Gym",
+   1
+  ],
+  [
+   "Lesser Vision Crystal",
+   2
+  ]
+ ],
+ "Chuka and Champawat IV: Tiger Training Guide": [
+  [
+   "Crude Leather Book",
+   1
+  ],
+  [
+   "Small Flute",
+   1
+  ]
+ ],
+ "Chuka and Champawat III: Tigris": [
+  [
+   "Crude Leather Book",
+   1
+  ],
+  [
+   "Slab of Poultry Meat",
+   6
+  ]
+ ],
+ "Chuka and Champawat I: The Hunt": [
+  [
+   "Crude Leather Book",
+   1
+  ]
+ ],
+ "Aurora: Awakening": [
+  [
+   "Blood Ruby",
+   50
+  ],
+  [
+   "Fresh Winterberry",
+   12
+  ],
+  [
+   "Jade Shard",
+   100
+  ],
+  [
+   "Fire Orchid Blossom",
+   76
+  ],
+  [
+   "Glacial Lodestone",
+   6
+  ],
+  [
+   "Charged Lodestone",
+   6
+  ],
+  [
+   "Molten Lodestone",
+   6
+  ],
+  [
+   "Onyx Lodestone",
+   6
+  ],
+  [
+   "Orrian Pearl",
+   200
+  ]
+ ],
+ "Vision I: Awakening": [
+  [
+   "Kralkatite Ore",
+   3070
+  ],
+  [
+   "Powdered Rose Quartz",
+   3000
+  ],
+  [
+   "Glob of Ectoplasm",
+   675
+  ],
+  [
+   "Branded Mass",
+   360
+  ],
+  [
+   "Eye of Kormir",
+   300
+  ],
+  [
+   "Inscribed Shard",
+   200
+  ],
+  [
+   "Spool of Gossamer Thread",
+   100
+  ],
+  [
+   "Orichalcum Filigree",
+   60
+  ],
+  [
+   "Orichalcum Ingot",
+   25
+  ],
+  [
+   "Unidentified Dye",
+   20
+  ],
+  [
+   "Exquisite Serpentite Jewel",
+   18
+  ],
+  [
+   "Xunlai Electrum Ingot",
+   18
+  ],
+  [
+   "Pulsing Brandspark",
+   12
+  ],
+  [
+   "Ancient Wood Log",
+   10
+  ],
+  [
+   "Lesser Vision Crystal",
+   6
+  ],
+  [
+   "Bolt of Gossamer",
+   5
+  ]
+ ]
+}

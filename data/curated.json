@@ -1,0 +1,311 @@
+{
+ "_about": "Hand-checked against the GW2 wiki (Dec 2026). perDay = typical earn rate for a regular player (estimate). once = hard cap per account/character. Patterns with * match name prefixes.",
+ "hide": [
+  "Legendary Equipment Unlocked!"
+ ],
+ "earned": {
+  "Gift of Exploration": {
+   "perDay": 0.143,
+   "how": "World completion (every map in Central Tyria) gives 2. Each character can do it once."
+  },
+  "Gift of Battle": {
+   "perDay": 0.333,
+   "how": "WvW: Gift of Battle reward track, or the Battle Master for 500 Badges of Honor."
+  },
+  "Ball of Dark Energy": {
+   "perDay": 0.5,
+   "how": "Salvage an ascended weapon or armour piece with an Ascended Salvage Kit (guaranteed)."
+  },
+  "Perfect Mist Core": {
+   "perDay": 0.143,
+   "how": "Combine 4 Mist Core Fragments (PvP reward tracks and the League vendors)."
+  },
+  "Glob of Dark Matter": {
+   "perDay": 20,
+   "how": "Salvage exotic or ascended gear (about 0.5 per exotic with a Master's kit)."
+  },
+  "Mini Risen Priest of Balthazar": {
+   "perDay": 1,
+   "how": "Drops in Orr, or from a Lost Orrian Jewelry Box (4,550 karma from Orr karma vendors)."
+  },
+  "Box o' Fun": {
+   "perDay": 5,
+   "how": "Gem Store or Black Lion Chests."
+  },
+  "Glorious Hero's *": {
+   "perDay": 0.143,
+   "how": "PvP: Glorious Victor's Armor Box from Lambdin the Latish or Harald (Heart of the Mists), 10 PvP Tournament Vouchers per piece."
+  },
+  "Mistforged Glorious Hero's *": {
+   "perDay": 0.143,
+   "how": "PvP: Ascended Armor League Vendor (Heart of the Mists). Needs PvP rank 100 and the Ardent Glorious or Glorious Hero's skin for that slot."
+  },
+  "Triumphant Hero's *": {
+   "perDay": 0.214,
+   "how": "WvW: Skirmish Supervisor, WvW Skirmish Claim Tickets + 250 Memory of Battle + 3-4 Grandmaster Marks per piece. About 4 weeks per set at the weekly ticket cap."
+  },
+  "Mistforged Triumphant Hero's *": {
+   "perDay": 0.078,
+   "how": "WvW: Skirmish Supervisor, Skirmish Claim Tickets + 500 Memory of Battle. Needs WvW rank 500 and the Triumphant Hero's skin. About 11 weeks per set."
+  },
+  "Sublime Mistforged Triumphant Hero's *": {
+   "perDay": 0.078,
+   "how": "WvW: Skirmish Supervisor. Needs WvW rank 500 and the Mistforged Triumphant Hero's skin."
+  },
+  "Legendary Spike": {
+   "perDay": 0.143,
+   "how": "Random drop from players and NPCs in WvW."
+  },
+  "Spirit of *": {
+   "perDay": 0.143,
+   "how": "Salvaged from the tier II precursor item of this weapon's precursor collection."
+  },
+  "Essence of *": {
+   "perDay": 0.143,
+   "how": "From this weapon's tier III precursor collection."
+  },
+  "Gift of the Jungle": {
+   "perDay": 0.5,
+   "how": "Map completion of Dragon's Stand (the meta must have opened the final area)."
+  },
+  "Gift of the Fleet": {
+   "perDay": 0.5,
+   "how": "Map completion of Verdant Brink."
+  },
+  "Gift of Tarir": {
+   "perDay": 0.5,
+   "how": "Map completion of Auric Basin."
+  },
+  "Gift of the Chak": {
+   "perDay": 0.5,
+   "how": "Map completion of Tangled Depths."
+  },
+  "Gift of New Kaineng City": {
+   "perDay": 0.5,
+   "how": "Map completion of New Kaineng City (Chest of the Jade Explorer)."
+  },
+  "Gift of Dragon's End": {
+   "perDay": 0.5,
+   "how": "Map completion of Dragon's End (Chest of the Jade Explorer)."
+  },
+  "Gift of Seitung Province": {
+   "perDay": 0.5,
+   "how": "Map completion of Seitung Province (Chest of the Jade Explorer)."
+  },
+  "Gift of the Echovald Forest": {
+   "perDay": 0.5,
+   "how": "Map completion of The Echovald Wilds (Chest of the Jade Explorer)."
+  },
+  "Boar Bristle": {
+   "perDay": 20,
+   "how": "Drops from boars while The Bifrost III or The Dreamer III collection is unlocked (easy west of the Hunting Lodge, Queensdale)."
+  },
+  "Black Powder": {
+   "perDay": 10,
+   "how": "Bought from Thegren Topjaw (Tela Range, Plains of Ashford) once the recipe box from the collection is unlocked."
+  },
+  "Tar Elemental Core": {
+   "perDay": 5,
+   "how": "Drops from tar elementals."
+  },
+  "Glass of Buttermilk": {
+   "perDay": 50,
+   "how": "Open Buttermilk in Bulk, sold by chef karma vendors (35 karma)."
+  },
+  "Avocado": {
+   "perDay": 50,
+   "how": "Open Avocados in Bulk (77 karma, e.g. Fallen Angel Makayla)."
+  },
+  "Lime": {
+   "perDay": 20,
+   "how": "Open Limes in Bulk, or from Fluctuating Mass / Mystery Cooking Ingredient Box."
+  },
+  "Shallot": {
+   "perDay": 20,
+   "how": "From Fluctuating Mass, Astral Fluctuating Mass or ingredient bags."
+  },
+  "Dragonite Ore": {
+   "perDay": 150,
+   "how": "Account-bound. World boss chests (up to 30), salvaging, PvP/WvW reward tracks, many open-world chests. Rate is a rough estimate."
+  },
+  "Empyreal Fragment": {
+   "perDay": 150,
+   "how": "Account-bound. Open-world and jumping-puzzle chests (2-9 each), dungeons, fractals, WvW reward tracks. Rate is a rough estimate."
+  },
+  "Pile of Bloodstone Dust": {
+   "perDay": 150,
+   "how": "Account-bound. Salvaging ascended gear, open-world chests, reward tracks. Rate is a rough estimate."
+  },
+  "Fine Essence of Luck": {
+   "perDay": 200,
+   "how": "Salvage fine or masterwork gear; also End of Dragons map bonus rewards. Rate is a rough estimate."
+  },
+  "Pile of Auric Dust": {
+   "perDay": 100,
+   "how": "Heart of Thorns map currency: Auric Basin events, meta and map bags. Rate is a rough estimate."
+  },
+  "Bottle of Airship Oil": {
+   "perDay": 100,
+   "how": "Heart of Thorns map currency: Verdant Brink events, night meta and map bags. Rate is a rough estimate."
+  },
+  "Ley Line Spark": {
+   "perDay": 100,
+   "how": "Heart of Thorns map currency: Dragon's Stand meta and Tangled Depths. Rate is a rough estimate."
+  },
+  "Chak Egg": {
+   "perDay": 5,
+   "how": "Heart of Thorns: Tangled Depths events and chests, also from map reward track. Rate is a rough estimate."
+  },
+  "Reclaimed Metal Plate": {
+   "perDay": 5,
+   "how": "Heart of Thorns: salvage Reclaimed weapons, Verdant Brink chests. Rate is a rough estimate."
+  },
+  "Chromatic Sap": {
+   "perDay": 10,
+   "how": "Secrets of the Obscure: Skywatch events and gathering with Resourcefulness. Rate is a rough estimate."
+  },
+  "Raw Enchanting Stone": {
+   "perDay": 10,
+   "how": "Janthir Wilds: events and gathering in Starlit Weald. Rate is a rough estimate."
+  },
+  "Curious Mursaat Remnants": {
+   "perDay": 40,
+   "how": "Janthir Wilds: events in Bava Nisos (1-4 each). Rate is a rough estimate."
+  },
+  "Shadowstone Research Data": {
+   "perDay": 30,
+   "how": "Visions of Eternity: events (2-6 each). Rate is a rough estimate."
+  },
+  "Emblem of the Avenger": {
+   "perDay": 1,
+   "how": "WvW: repeatable achievement 'Emblem of the Avenger' (defeat 100 players), or from the Skirmish Supervisor. Rate is a rough estimate."
+  },
+  "Emblem of Victory": {
+   "perDay": 0.04,
+   "how": "PvP: repeatable achievement 'Emblem of Victory' (win 120 ranked matches in a season)."
+  },
+  "Memory of the Bearkin's Hunts": {
+   "perDay": 1,
+   "how": "Repeatable achievement 'Klobjarne Geirr: Janthir Spear Kills' (defeat 250 enemies with spears in Janthir Wilds)."
+  },
+  "Memory of the Bearkin's Victories": {
+   "perDay": 0.3,
+   "how": "Repeatable achievement 'Klobjarne Geirr: Raid or Convergence Victories' (Janthir Wilds convergences or raids)."
+  },
+  "Grandmaster Mark Shard": {
+   "perDay": 3,
+   "how": "WvW: reward tracks and Skirmish chests. Rate is a rough estimate."
+  },
+  "Pile of Recycled Siege Equipment": {
+   "perDay": 5,
+   "how": "WvW: salvage siege blueprints/reward tracks. Rate is a rough estimate."
+  },
+  "Emblem of the Conqueror": {
+   "perDay": 0.3,
+   "how": "WvW: repeatable achievement 'Emblem of the Conqueror' (capture or defend 100 objectives; camps and ruins don't count). Rate is a rough estimate."
+  },
+  "Powdered Rose Quartz": {
+   "perDay": 200,
+   "how": "Salvage Rose Quartz (Living World Season 4); also in Season 4 Black Lion Delivery Boxes. Rate is a rough estimate."
+  },
+  "Exquisite Serpentite Jewel": {
+   "perDay": 3,
+   "how": "Thunderhead Peaks: 3 a day from the Resplendent Hidden Chest in The Hammer's Hoard, plus 0-3 from The Oil Floes and Thunderhead Keep metas (once a day per character)."
+  }
+ },
+ "currencies": {
+  "WvW Skirmish Claim Ticket": {
+   "perDay": 52,
+   "why": "WvW skirmish tickets (weekly cap about 365)"
+  },
+  "Legendary Insight": {
+   "perDay": 3.57,
+   "why": "Raids and strikes (about 25 a week)"
+  },
+  "Provisioner Token": {
+   "perDay": 8,
+   "why": "Faction provisioners (daily limited)"
+  }
+ },
+ "containers": {
+  "105653": [
+   105497,
+   "Ancora Pax"
+  ],
+  "106273": [
+   105497,
+   "Ancora Bellum"
+  ],
+  "106658": [
+   105743,
+   "Selachimorpha"
+  ],
+  "105921": [
+   105743,
+   "Selachimorpha"
+  ],
+  "106178": [
+   105743,
+   "Selachimorpha"
+  ],
+  "105317": [
+   105311,
+   "Eikasia, Mists-Grasper"
+  ],
+  "105171": [
+   105311,
+   "Eikasia, Mists-Grasper"
+  ],
+  "105293": [
+   105311,
+   "Eikasia, Mists-Grasper"
+  ],
+  "105438": [
+   106676,
+   "Agaleus"
+  ],
+  "105738": [
+   106676,
+   "Agaleus"
+  ],
+  "106400": [
+   106676,
+   "Agaleus"
+  ]
+ },
+ "_gives": "Achievements that give an item although the API lists no such reward: item name -> [achievement id, count]. 5790 is the wiki's 'Current Events' (API name 'Seasons of the Dragons').",
+ "gives": {
+  "Prismatic Champion's Regalia": [
+   5790,
+   1
+  ],
+  "Gift of the Warclaw": [
+   9244,
+   2
+  ]
+ },
+ "_needs": "Items whose vendor only sells after an achievement: item name -> [achievement ids].",
+ "needs": {
+  "Strife Unending": [
+   9244
+  ],
+  "Gift of the Mist Warrior": [
+   9244
+  ],
+  "Gift of the Mistwalker": [
+   9244
+  ],
+  "Agaleus Container": [
+   8869
+  ],
+  "Mistwalker Infusion": [
+   6933
+  ]
+ },
+ "_containers": "Items that come out of a container: target item id -> [container item id, name for humans].",
+ "_vendorNotes": "Vendor requirements the API can't express: item name -> text shown in the guide.",
+ "vendorNotes": {
+  "Gift of the Tides": "The vendor sells it only after you finish Path of Divinity (Visions of Eternity story).",
+  "Agaleus Container": "Sold only after the Acquiring Agaleus achievement, and only if you don't own Selachimorpha yet."
+ }
+}

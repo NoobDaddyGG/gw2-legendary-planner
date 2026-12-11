@@ -12,13 +12,13 @@ const S = JSON.parse(await readFile('audit/wiki.json', 'utf8').catch(() => 'null
 const done = new Set(S.done);
 const save = () => writeFile('audit/wiki.json', JSON.stringify({ ...S, done: [...done] }));
 const t0 = Date.now();
-while (S.pending.length && Date.now() - t0 < 50 * 60e3) {
+while (S.pending.length && Date.now() - t0 < 115 * 60e3) {
   const batch = [], depthOf = {};
   while (S.pending.length && batch.length < 50) { const [t, d] = S.pending.shift(); if (done.has(t) || t in depthOf) continue; batch.push(t); depthOf[t] = d; }
   if (!batch.length) break;
   const url = 'https://wiki.guildwars2.com/api.php?action=query&format=json&prop=revisions&rvprop=content&rvslots=main&redirects=1&titles=' + encodeURIComponent(batch.join('|'));
   const res = await fetch(url, { headers: UA });
-  if (!res.ok) { console.log('status', res.status, 'pending', S.pending.length + batch.length); S.pending.unshift(...batch.map((t) => [t, depthOf[t]])); await save(); await sleep(60000); continue; }
+  if (!res.ok) { console.log('status', res.status, 'pending', S.pending.length + batch.length); S.pending.unshift(...batch.map((t) => [t, depthOf[t]])); await save(); await sleep(300000); continue; }
   const d = await res.json();
   batch.forEach((t) => done.add(t));
   const back = {}; for (const r of d.query?.redirects || []) { S.redirects[r.from] = r.to; back[r.to] = r.from; }
@@ -34,7 +34,7 @@ while (S.pending.length && Date.now() - t0 < 50 * 60e3) {
     for (const t of found) if (known.has(t) && !done.has(t)) S.pending.push([t, depth + 1]);
   }
   await save();
-  await sleep(4000);
+  await sleep(8000);
 }
 await save();
 console.log('pages', Object.keys(S.pages).length, 'pending', S.pending.length);

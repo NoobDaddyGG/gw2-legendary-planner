@@ -1,72 +1,65 @@
 // Daily job: build the recipe trees for every legendary.
-// Sources: official API (crafting recipes, legendary list, names) + GW2 wiki (Mystic Forge recipes).
+// Sources: official API (crafting recipes, legendary list, names, achievements) + wiki snapshots
+// (docs/mf.json Mystic Forge, docs/vendors.json vendors) + hand-checked data/curated.json.
 // Writes docs/recipes.json.
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { API, sleep, get, all, names } from '../lib/gw2api.mjs';
 import { fromOfficial, fromWiki, addRecipe, closure } from '../lib/recipes.mjs';
 import { linkAchievements } from '../lib/achievements.mjs';
 
-const WIKI = 'https://wiki.guildwars2.com/api.php?format=json&action=ask&query=';
-// The wiki sometimes refuses automated requests (it blocked GitHub Actions on 8 Dec 2026).
-// Then reuse the Mystic Forge recipes from the last good recipes.json.
 const OUT = new URL('../docs/recipes.json', import.meta.url);
-const prev = JSON.parse(await readFile(OUT, 'utf8').catch(() => '{"recipes":{}}'));
-let wikiFresh = true;
-
-async function wikiMysticForge() {
-  const rows = [];
-  for (let offset = 0; offset < 20000; offset += 200) {
-    const q = `[[Has context::Recipe]][[Has recipe source::Mystic forge]]|?Has output game id|?Has output quantity|?Has ingredient with id|limit=200|offset=${offset}`;
-    const { data } = await get(WIKI + encodeURIComponent(q), 7);
-    const batch = Object.values(data.query?.results || {});
-    rows.push(...batch);
-    if (!data['query-continue-offset']) break;
-    await sleep(3000); // be gentle with the wiki
-  }
-  return rows;
-}
-
+// Extra closure roots (collection items that cost materials), from docs/acquire.json (scripts/make-acquire.mjs).
+const acquire = JSON.parse(await readFile(new URL('../docs/acquire.json', import.meta.url), 'utf8').catch(() => '{}'));
+const extraRoots = acquire.roots || [];
 // /v2/legendaryarmory without ids returns a plain list of item ids.
-const legendaries = (await get(`${API}/legendaryarmory`)).data.map((x) => (typeof x === 'number' ? x : x.id));
+let legendaries = (await get(`${API}/legendaryarmory`)).data.map((x) => (typeof x === 'number' ? x : x.id));
 if (legendaries.length < 50) throw new Error(`Only ${legendaries.length} legendaries found`);
 const map = new Map();
 for (const r of await all('recipes')) addRecipe(map, r.output_item_id, fromOfficial(r));
 const officialCount = map.size;
-let mf = 0, bad = 0, wikiRows = [];
-try { wikiRows = await wikiMysticForge(); } catch (e) {
-  wikiFresh = false;
-  console.log(`wiki failed (${e.message.slice(0, 40)}), reusing last Mystic Forge recipes`);
-  for (const [out, list] of Object.entries(prev.recipes)) for (const r of list) if (r.src === 'mf') { addRecipe(map, Number(out), r); mf++; }
-}
-for (const row of wikiRows) {
-  const x = fromWiki(row);
-  if (!x) { bad++; continue; }
-  addRecipe(map, x[0], x[1]);
-  mf++;
-}
+// Mystic Forge recipes: snapshot of the wiki in docs/mf.json (scripts/snapshot-mf.mjs, run by hand because
+// the wiki refuses GitHub Actions). Historical recipes and discontinued items are already removed there.
+const mfRows = JSON.parse(await readFile(new URL('../docs/mf.json', import.meta.url), 'utf8'));
+let mf = 0;
+for (const [out, r] of mfRows) { addRecipe(map, out, r); mf++; }
+const curated = JSON.parse(await readFile(new URL('../data/curated.json', import.meta.url), 'utf8'));
 const treeIds = ({ recipes, leaves }) => [...new Set([...legendaries, ...Object.keys(recipes).map(Number), ...leaves])].filter((x) => Number.isInteger(x) && x > 0);
-let tree = closure(legendaries, map);
-const info = await names(treeIds(tree));
+let tree = closure([...legendaries, ...extraRoots], map);
+let info = await names(treeIds(tree));
 const currencies = (await get(`${API}/currencies?ids=all`)).data;
 const idByName = new Map([...info].map(([id, v]) => [v.name, id]));
 for (const c of currencies) idByName.set(c.name, `c${c.id}`);
+for (const [id, n] of Object.entries(acquire.hidden || {})) if (!idByName.has(n)) idByName.set(n, Number(id));
 // Vendor cost names outside the trees (ids looked up once on the wiki) and wiki/API spelling differences.
 const extraNames = JSON.parse(await readFile(new URL('../docs/names.json', import.meta.url), 'utf8'));
 for (const [n, id] of Object.entries(extraNames.ids)) if (!idByName.has(n)) idByName.set(n, id);
 for (const [a, n] of Object.entries(extraNames.aliases)) if (idByName.has(n)) idByName.set(a, idByName.get(n));
 
+// Legendaries that come out of a container (Ancora from the Aetheric Anchor, Selachimorpha).
+// Collection items traded to an NPC (e.g. 250 Basic Mithril Swords to a Master Weaponsmith), from the wiki.
+for (const [id, t] of Object.entries(acquire.trades || {})) addRecipe(map, Number(id), { src: 'vendor', out: 1, ing: t.ing, vendor: `${t.npc} (trade)` });
+for (const [target, [cont]] of Object.entries(curated.containers)) addRecipe(map, Number(target), { src: 'open', out: 1, ing: [[cont, 1]] });
+// The containers bring new items into the trees (Agaleus, Gift of the Seas, ...): name them before vendors.
+tree = closure([...legendaries, ...extraRoots], map);
+for (const [id, v] of await names(treeIds(tree).filter((id) => !info.has(id)))) { info.set(id, v); if (!idByName.has(v.name)) idByName.set(v.name, id); }
+legendaries = legendaries.filter((id) => !curated.hide.includes(info.get(id)?.name));
+
 // Vendor offers (karma, spirit shards, coin, ...): wiki snapshot in docs/vendors.json,
 // collected in a browser because the wiki refuses Actions. Format: [item, [[qty, [[n, currency]], vendor]]].
 let vendor = 0;
+const unknownCost = new Set();
 for (const [item, offers] of JSON.parse(await readFile(new URL('../docs/vendors.json', import.meta.url), 'utf8'))) {
   for (const [out, cost, who] of offers) {
-    const ing = cost.map(([n, c]) => (c === 'Gold' ? ['c1', n * 10000] : [idByName.get(c), n]));
-    if (!idByName.has(item) || ing.some(([i]) => i == null)) continue;
-    addRecipe(map, idByName.get(item), { src: 'vendor', out, ing, vendor: who });
+    const COIN = { Gold: 10000, Silver: 100, Copper: 1 };
+    const ing = cost.map(([n, c]) => (COIN[c] ? ['c1', n * COIN[c]] : [idByName.get(c), n]));
+    if (!idByName.has(item)) continue;
+    if (ing.some(([i]) => i == null)) { for (const [n, c] of cost) if (!idByName.has(c) && !COIN[c]) unknownCost.add(c); continue; }
+    addRecipe(map, idByName.get(item), { src: 'vendor', out, ing, vendor: who, ...(curated.vendorNotes?.[item] ? { note: curated.vendorNotes[item] } : {}) });
     vendor++;
   }
 }
-tree = closure(legendaries, map);
+if (unknownCost.size) console.log('vendor costs with unknown ids (offer skipped):', [...unknownCost].join(' | '));
+tree = closure([...legendaries, ...extraRoots], map);
 const { recipes, leaves } = tree;
 const extra = treeIds(tree).filter((id) => !info.has(id));
 for (const [id, v] of await names(extra)) info.set(id, v);
@@ -91,18 +84,35 @@ for (let i = 0; i < achIds.length; i += 200) {
 }
 console.log('achievements', achList.length, 'skipped', achSkipped);
 const { ach, achFor } = linkAchievements(achList, treeIds(tree));
+// Hand-checked collection data (docs/acquire.json): sub-collections, how-to text per row, extra costs,
+// collections that give a legendary directly (rewards the API does not list).
+const achById = new Map(achList.map((a) => [a.id, a]));
+for (const [id, c] of Object.entries(acquire.coll || {})) {
+  const a = achById.get(Number(id)), tiers = a?.tiers || [];
+  ach[id] = { n: c.n, req: a?.requirement || a?.description || ach[id]?.req || '', max: tiers.length ? tiers[tiers.length - 1].count : 1,
+    bits: c.bits, pre: c.pre, sub: c.sub, reward: c.reward, how: c.how };
+}
+for (const [item, [a, k]] of Object.entries(acquire.gives || {})) {
+  (achFor[item] ||= []).includes(a) || achFor[item].push(a);
+  if (!ach[a].reward.some(([i]) => i === Number(item))) ach[a].reward.push([Number(item), k]);
+}
 const bitItems = [...new Set(Object.values(ach).flatMap((a) => a.bits.filter((b) => b[0] === 'i').map((b) => b[1])))].filter((id) => !info.has(id));
 for (const [id, v] of await names(bitItems)) info.set(id, v);
 
-const noRecipe = legendaries.filter((id) => !recipes[id]);
+for (const [id, n] of Object.entries(acquire.hidden || {})) if (!info.has(Number(id))) info.set(Number(id), { name: n });
+const noRecipe = legendaries.filter((id) => !recipes[id] && !achFor[id]);
 const out = {
   updated: new Date().toISOString(),
-  sources: { official_recipe_outputs: officialCount, wiki_mf_rows: wikiRows.length, wiki_mf_used: mf, wiki_mf_skipped: bad, vendor_offers: vendor, wiki_fresh: wikiFresh },
+  sources: { official_recipe_outputs: officialCount, mf_recipes: mf, vendor_offers: vendor },
   legendaries,
   no_recipe: noRecipe, // legendaries with no known recipe (e.g. reward-only): reported, not hidden
   recipes,
   ach,
   achFor,
+  earned: acquire.earned || {}, // item id -> { perDay, how }: earned in game, time gated
+  extra: acquire.extra || {},
+  needs: acquire.needs || {},
+  tradeFor: acquire.tradeFor || {}, // achievement id -> { item id: [[item, count]] }: that collection's own trade price   // item id -> [achievement ids] a vendor wants done before it sells the item   // achievement id -> [[item, count]]: costs besides the collection items
   items: Object.fromEntries([...info].map(([id, v]) => [id, { n: v.name, i: v.icon, r: v.rarity }])),
 };
 // Currency names (wallet ingredients are 'c<id>') so the page can label karma, shards, etc.

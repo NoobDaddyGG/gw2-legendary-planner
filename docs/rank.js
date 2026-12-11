@@ -1,5 +1,5 @@
 // Ranks every legendary for one account: days to finish first (time gates), then gold.
-import { plan, unitCosts } from './planner.js?v=10';
+import { plan, unitCosts } from './planner.js?v=11';
 
 // Time gates, matched by item name. Rates are per account and are estimates for a regular player.
 // daily: crafting limit per day. perDay: typical earn rate per day. Leaves with no price and
@@ -17,13 +17,65 @@ export const GATES = {
 
 const DAY = (g, n) => Math.ceil(g.daily ? n / g.daily : n / g.perDay);
 
-// data: recipes.json; holdings/owned from readAccount; prices: Map(id -> copper).
-// Achievement chain for an item: the achievements that reward it plus all prerequisites, prerequisites first.
-// If several achievements reward the item, the caller picks one chain (see bestChain).
+// Collection order: "X" before "X I" before "X II" ... (roman numeral tiers), otherwise by name.
+const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6 };
+const tierOf = (n) => { const m = n.match(/^(.*?)\s+([IVX]+)\b(?::|$)/); return m ? [m[1], ROMAN[m[2]] || 9] : [n, 0]; };
+const byTier = (data) => (x, y) => {
+  const [a, i] = tierOf(data.ach[x]?.n || ''), [b, j] = tierOf(data.ach[y]?.n || '');
+  return a === b ? i - j : a < b ? -1 : 1;
+};
+
+// Which collection gives an item (e.g. Bolt I gives the Experimental Sword that Bolt II collects).
+const givers = new WeakMap();
+function giverIndex(data) {
+  if (givers.has(data)) return givers.get(data);
+  const m = new Map();
+  for (const [id, a] of Object.entries(data.ach || {})) {
+    if (!a.sub) continue; // only hand-checked collections (docs/acquire.json), not every achievement
+    for (const [i] of a.reward || []) (m.get(i) || m.set(i, []).get(i)).push(Number(id));
+  }
+  givers.set(data, m);
+  return m;
+}
+
+// Achievement chain for an achievement: everything it depends on, dependencies first.
+// Dependencies: prerequisites, sub-collections ("Complete the Visions of Istan collection") and
+// the collections that give one of its collection items. Tiers in order (I before II).
 export function achChain(data, achId) {
+  const give = giverIndex(data);
   const out = [], seen = new Set();
-  const add = (a) => { if (seen.has(a) || !data.ach?.[a]) return; seen.add(a); for (const p of data.ach[a].pre) add(p); out.push(a); };
+  const add = (a) => {
+    if (seen.has(a) || !data.ach?.[a]) return;
+    seen.add(a);
+    const x = data.ach[a];
+    const deps = [...(x.pre || []), ...(x.sub || []), ...(x.bits || []).filter((b) => b[0] === 'i').flatMap((b) => give.get(b[1]) || [])];
+    for (const d of [...new Set(deps)].sort(byTier(data))) add(d);
+    out.push(a);
+  };
   add(achId);
+  return out;
+}
+
+// Materials a chain still costs: collection items that are crafted, forged, bought from a vendor or
+// on the Trading Post (not the ones another collection of the chain gives), plus hand-checked extras
+// from the wiki (e.g. the six Astral weapons for Vision I). Done collections and done rows cost nothing.
+export function chainCost(data, chain, progress, prices) {
+  const give = giverIndex(data);
+  const inChain = new Set(chain.map((c) => c.id ?? c));
+  const out = new Map();
+  const add = (i, n) => out.set(i, (out.get(i) || 0) + n);
+  for (const c of chain) {
+    const id = c.id ?? c, p = achProgress(data, id, progress);
+    if (p.done) continue;
+    (data.ach[id].bits || []).forEach((b, k) => {
+      if (b[0] !== 'i' || p.bits.has(k)) return;
+      if ((give.get(b[1]) || []).some((g) => inChain.has(g))) return;
+      const own = data.tradeFor?.[id]?.[b[1]];
+      if (own) for (const [i, n] of own) add(i, n); // e.g. 175 staves for Chuka, 250 for The Dreamer
+      else if (data.recipes[b[1]] || prices.has(b[1])) add(b[1], 1);
+    });
+    for (const [i, n] of data.extra?.[id] || []) add(i, n);
+  }
   return out;
 }
 
@@ -54,15 +106,51 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
   const cost = unitCosts(data.recipes, prices);
   const rows = [];
   for (const id of data.legendaries) {
-    if (!data.recipes[id]) continue;
-    const p = plan(id, data.recipes, holdings, undefined, prices);
-    const blockers = [], currencies = [], collections = [];
+    if (!data.recipes[id] && !data.achFor?.[id]) continue;
+    // Pass 1: the cheapest plan. Then decide, per missing part that a collection gives, whether to do
+    // the collection (always when it can't be bought; when it can, only if the collection is cheaper).
+    const p1 = plan(id, data.recipes, holdings, undefined, prices, { earned: data.earned });
+    const routes = [];
+    for (const [i, n] of p1.missing) {
+      if (data.earned?.[i]) continue;
+      const best = bestChain(data, i, progress, n);
+      if (!best) continue;
+      const extra = chainCost(data, best.chain, progress, prices);
+      if (prices.has(i)) {
+        const gold = [...extra].reduce((s, [x, k]) => s + k * cost(x), 0);
+        if (!(gold < n * prices.get(i))) continue;
+      }
+      routes.push({ id: i, need: n, ...best, extra });
+    }
+    // Pass 2: one plan for the legendary plus every chosen collection's materials, so they share the
+    // account's materials. Items that come from a collection are not bought.
+    let p = p1;
+    if (routes.length) {
+      const goal = new Map([[id, 1]]);
+      for (const r of routes) for (const [x, k] of r.extra) goal.set(x, (goal.get(x) || 0) + k);
+      const recipes = { ...data.recipes, goal: [{ src: 'goal', out: 1, ing: [...goal] }] };
+      const pr = new Map(prices);
+      for (const r of routes) pr.delete(r.id);
+      p = plan('goal', recipes, holdings, undefined, pr, { earned: data.earned });
+      p.steps = p.steps.filter((s) => s.id !== 'goal');
+      p.extraTree = p.tree.kids.slice(1);
+      p.tree = p.tree.kids[0];
+    }
+    // Vendors that only sell after an achievement (Dugan for Strife Unending, Agaleus Container).
+    for (const st of p.steps) for (const a of st.src === 'vendor' ? data.needs?.[st.id] || [] : []) {
+      if (routes.some((r) => r.chain.some((c) => c.id === a))) continue;
+      const chain = achChain(data, a).map((x) => ({ id: x, ...achProgress(data, x, progress) }));
+      routes.push({ id: st.id, need: 0, chain, done: chain.reduce((s, c) => s + c.current, 0), total: chain.reduce((s, c) => s + c.max, 0), extra: new Map(), unlock: true });
+    }
+    const routed = new Set(routes.filter((r) => !r.unlock).map((r) => r.id));
+    const blockers = [], currencies = [], collections = routes;
     let gold = 0, haveValue = 0, needValue = 0;
     for (const [i, n] of p.used) { const c = cost(i); if (Number.isFinite(c)) haveValue += n * c; }
     for (const [i, n] of p.missing) {
-      const g = GATES[name(i)];
-      if (g) blockers.push({ id: i, need: n, why: g.why, days: DAY(g, n) });
-      else if (!prices.has(i) && bestChain(data, i, progress, n)) collections.push({ id: i, need: n, ...bestChain(data, i, progress, n) });
+      const g = GATES[name(i)], e = data.earned?.[i];
+      if (routed.has(i)) continue;
+      if (g && !g.daily) blockers.push({ id: i, need: n, why: g.why, days: DAY(g, n) });
+      else if (e) blockers.push({ id: i, need: n, why: e.how, days: Math.ceil(n / e.perDay) });
       else if (i === 'c1') { gold += n; needValue += n; }
       else if (prices.has(i)) { gold += n * prices.get(i); needValue += n * prices.get(i); }
       else if (typeof i === 'string') currencies.push({ id: i, need: n });
@@ -72,6 +160,7 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
       const g = GATES[name(s.id)];
       if (g?.daily) blockers.push({ id: s.id, need: s.crafts, why: g.why, days: DAY(g, s.crafts) });
     }
+    collections.sort((a, b) => byTier(data)(a.chain.at(-1).id, b.chain.at(-1).id));
     const days = Math.max(0, ...blockers.map((b) => b.days || 0));
     blockers.sort((a, b) => (b.days ?? 1e9) - (a.days ?? 1e9));
     // Honest coverage: materials (by gold value) and collection steps count equally; time-gated and

@@ -59,7 +59,10 @@ export function collectHoldings({ materials = [], bank = [], shared = [], wallet
 // Each legendary gets its own copy of the holdings so plans don't steal from each other.
 // Optional prices: Map(id -> instant-buy price in copper). With prices, an item that is
 // cheaper to buy than to craft (after counting what the account already holds) is bought.
-export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices = null) {
+// opts.earned: items earned in game (data.earned). A vendor exchange for one of them (Gift of Battle for
+// Badges of Honor, Emblem of the Avenger for Emblems of the Conqueror) is used only when the account
+// already has what the vendor wants; otherwise the item is shown as "earn it".
+export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices = null, opts = {}) {
   const cost = prices ? unitCosts(recipes, prices) : null;
   const pool = new Map([...holdings].filter(([id]) => id !== 'c1').map(([id, e]) => [id, e.total])); // coin is spent, not "held"
   const used = new Map();     // id -> count taken from the account
@@ -84,6 +87,13 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices
       const crafts = Math.ceil(rest / (r.out || 1));
       const craft = r.ing.reduce((s, [i, c]) => { const k = Math.max(0, c * crafts - (pool.get(i) || 0)); return k ? s + k * cost(i) : s; }, 0);
       if (rest * prices.get(id) <= craft) r = null; // buying is cheaper
+      // A vendor that wants wallet currency (or reward items) the account doesn't have is not a real
+      // option when the item is on the Trading Post: buy it there instead.
+      else if (r.src === 'vendor' && !r.ing.every(([i, c]) => i === 'c1' || (pool.get(i) || 0) >= c * crafts)) r = null;
+    }
+    if (r && r.src === 'vendor' && opts.earned?.[id]) {
+      const crafts = Math.ceil(rest / (r.out || 1));
+      if (!r.ing.every(([i, c]) => i === 'c1' || (pool.get(i) || 0) >= c * crafts)) r = null;
     }
     if (!r) { missing.set(id, (missing.get(id) || 0) + rest); node.how = 'missing'; return node; }
     const crafts = Math.ceil(rest / (r.out || 1));
@@ -92,7 +102,7 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices
     // Same item, same recipe again (e.g. ingots for two gifts): merge into the earlier step.
     const same = steps.find((s) => s.id === id && s.ing === r.ing);
     if (same) same.crafts += crafts;
-    else steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating, out: r.out || 1, ing: r.ing, vendor: r.vendor });
+    else steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating, out: r.out || 1, ing: r.ing, vendor: r.vendor, note: r.note });
     return node;
   };
   const tree = need(rootId, 1, new Set(), true);
