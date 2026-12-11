@@ -24,7 +24,16 @@ let mf = 0;
 for (const [out, r] of mfRows) { addRecipe(map, out, r); mf++; }
 const curated = JSON.parse(await readFile(new URL('../data/curated.json', import.meta.url), 'utf8'));
 const treeIds = ({ recipes, leaves }) => [...new Set([...legendaries, ...Object.keys(recipes).map(Number), ...leaves])].filter((x) => Number.isInteger(x) && x > 0);
+// Recipes learned from a recipe sheet (Gift of Metal, Gen 3 precursors): which sheet teaches them, from
+// data/sheets.json (scripts/recipe-sheets.mjs reads every item once). The sheets join the trees so they get
+// names, prices, vendors and collections. A recipe with no sheet is taught by a collection.
+const sheetsOf = JSON.parse(await readFile(new URL('../data/sheets.json', import.meta.url), 'utf8'));
 let tree = closure([...legendaries, ...extraRoots], map);
+for (const rs of Object.values(tree.recipes)) for (const r of rs) {
+  if (!r.learn) continue;
+  if (sheetsOf[r.learn]) { r.sheet = sheetsOf[r.learn]; extraRoots.push(...r.sheet); } else delete r.learn;
+}
+tree = closure([...legendaries, ...extraRoots], map);
 let info = await names(treeIds(tree));
 const currencies = (await get(`${API}/currencies?ids=all`)).data;
 const idByName = new Map([...info].map(([id, v]) => [v.name, id]));
@@ -66,6 +75,32 @@ for (const [item, offers] of JSON.parse(await readFile(new URL('../docs/vendors.
     vendor++;
   }
 }
+// Offers found by item id (docs/vendors-id.json): items sold under a variant of a shared name
+// (ascended Triumphant Hero's armor) and recipe sheets. Same offer format, keyed by id.
+// Offers that need a skin first (docs/skins.json, scripts/wiki-skins.mjs): ascended Triumphant Hero's armor
+// needs the exotic Triumphant skin, Hobbs re-sells precursor parts only to who has the precursor's skin.
+// r.reqSkin = skin id; r.unlock = an item that unlocks it and can be planned (not the precursor itself).
+const skinsReq = JSON.parse(await readFile(new URL('../docs/skins.json', import.meta.url), 'utf8').catch(() => '{}'));
+const precursors = new Set(legendaries.flatMap((l) => (map.get(l) || []).flatMap((r) => r.ing.map(([i]) => i))));
+const skinOf = (req, id) => {
+  const name = (req || '').split('; ').find((x) => skinsReq[x]);
+  if (!name) return {};
+  const s = skinsReq[name];
+  let by = s.by.filter((x) => x !== id && !precursors.has(x));
+  // Tier skins listed with no item: the item of the same name (ascended Triumphant Hero's piece).
+  if (!s.by.length) by = [...info].filter(([x, v]) => v.name === name.replace(/ \(skin\)$/, '') && v.rarity === 'Ascended' && x !== id).map(([x]) => x);
+  if (by.length) extraRoots.push(by[0]);
+  return { reqSkin: s.id, ...(by.length ? { unlock: by[0] } : {}) };
+};
+for (const [id, offers] of JSON.parse(await readFile(new URL('../docs/vendors-id.json', import.meta.url), 'utf8').catch(() => '[]'))) {
+  for (const [out, cost, who, rebuyName, req] of offers) {
+    const COIN = { Gold: 10000, Silver: 100, Copper: 1, Coin: 1 };
+    const ing = cost.map(([n, c]) => (COIN[c] ? ['c1', n * COIN[c]] : [idByName.get(c), n]));
+    if (ing.some(([i]) => i == null)) { for (const [n, c] of cost) if (!idByName.has(c) && !COIN[c]) unknownCost.add(c); continue; }
+    addRecipe(map, id, { src: 'vendor', out, ing, vendor: who, ...(rebuyName ? { rebuy: rebuyName } : {}), ...(req ? { req, ...skinOf(req, id) } : {}) });
+    vendor++;
+  }
+}
 if (unknownCost.size) console.log('vendor costs with unknown ids (offer skipped):', [...unknownCost].join(' | '));
 tree = closure([...legendaries, ...extraRoots], map);
 const { recipes, leaves } = tree;
@@ -93,12 +128,18 @@ for (let i = 0; i < achIds.length; i += 200) {
 console.log('achievements', achList.length, 'skipped', achSkipped);
 // Re-buy vendor offers name the collection they need: turn the name into its achievement id.
 const achIdByName = new Map(achList.map((a) => [a.name, a.id]));
+// Vendor requirements that name an achievement (the vendor sells only after it): plan that achievement.
+for (const rs of Object.values(recipes)) for (const r of rs) {
+  if (!r.req) continue;
+  const ids = r.req.split('; ').map((n) => achIdByName.get(n)).filter(Boolean);
+  if (ids.length) r.reqAch = ids;
+}
 for (const [id, rs] of Object.entries(recipes)) recipes[id] = rs.filter((r) => {
   if (typeof r.rebuy !== 'string') return true;
   r.rebuy = achIdByName.get(r.rebuy);
   return r.rebuy != null;
 });
-const { ach, achFor } = linkAchievements(achList, treeIds(tree));
+const { ach, achFor } = linkAchievements(achList, treeIds(tree), Object.values(recipes).flat().flatMap((r) => r.reqAch || []));
 // Hand-checked collection data (docs/acquire.json): sub-collections, how-to text per row, extra costs,
 // collections that give a legendary directly (rewards the API does not list).
 const achById = new Map(achList.map((a) => [a.id, a]));
@@ -127,6 +168,7 @@ const armoryMax = Object.fromEntries((await get(`${API}/legendaryarmory?ids=all`
 const out = {
   updated: new Date().toISOString(),
   armoryMax,
+  sheetIds: [...new Set(Object.values(recipes).flat().flatMap((r) => r.sheet || []))], // recipe sheets in the trees
   sources: { official_recipe_outputs: officialCount, mf_recipes: mf, vendor_offers: vendor },
   legendaries,
   no_recipe: noRecipe, // legendaries with no known recipe (e.g. reward-only): reported, not hidden

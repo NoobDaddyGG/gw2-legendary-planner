@@ -12,15 +12,25 @@ export async function readAccount(key, fetchFn = fetch) {
     return r.json();
   };
   const optional = (p) => get(p).catch(() => null); // e.g. no tradingpost scope
-  const [token, materials, bank, shared, wallet, characters, armory, delivery, achievements] = await Promise.all([
-    get('tokeninfo'), get('account/materials'), get('account/bank'), get('account/inventory'),
-    get('account/wallet'), get('characters?ids=all'), optional('account/legendaryarmory'), optional('commerce/delivery'),
-    optional('account/achievements'),
-  ]);
-  const missing = ['account', 'inventories', 'characters', 'wallet'].filter((p) => !token.permissions.includes(p));
+  // Check the key first, so a wrong key or a missing permission gets a clear message.
+  const token = await get('tokeninfo').catch((e) => {
+    throw new Error(/: 40[13]$/.test(e.message) ? 'This API key is not valid. Copy it again from account.arena.net (Applications).' : `Could not reach the GW2 API (${e.message}). Try again in a minute.`);
+  });
+  const missing = ['account', 'inventories', 'characters', 'wallet'].filter((p) => !token.permissions?.includes(p));
   if (missing.length) throw new Error(`API key needs these permissions: ${missing.join(', ')}`);
+  const [materials, bank, shared, wallet, characters, armory, delivery, achievements, recipes, skins] = await Promise.all([
+    get('account/materials'), get('account/bank'), get('account/inventory'),
+    get('account/wallet'), get('characters?ids=all'), optional('account/legendaryarmory'), optional('commerce/delivery'),
+    optional('account/achievements'), optional('account/recipes'), optional('account/skins'),
+  ]);
   const out = collectHoldings({ materials, bank, shared, wallet, characters, armory, delivery });
   // Collection progress needs the "progression" permission; without it progress is unknown (null).
+  out.armoryKnown = !!armory;
+  // Recipes the account knows ("unlocks" permission) and its best crafting level per discipline.
+  out.knownRecipes = recipes ? new Set(recipes) : null;
+  out.skins = skins ? new Set(skins) : null;
+  out.crafting = new Map();
+  for (const c of characters || []) for (const d of c.crafting || []) out.crafting.set(d.discipline, Math.max(out.crafting.get(d.discipline) || 0, d.rating));
   out.progress = achievements ? new Map(achievements.map((a) => [a.id, a])) : null;
   return out;
 }
@@ -46,7 +56,8 @@ export function collectHoldings({ materials = [], bank = [], shared = [], wallet
       add(bag.id, 1, `${c.name} (bag)`);
       for (const s of bag.inventory || []) if (s) add(s.id, s.count, c.name);
     }
-    for (const e of c.equipment || []) add(e.id, 1, `${c.name} (equipped)`);
+    // Legendaries worn from the armory are not items the account can spend (Sunrise for Eternity).
+    for (const e of c.equipment || []) if (!/LegendaryArmory/.test(e.location || '')) add(e.id, 1, `${c.name} (equipped)`);
   }
   for (const d of delivery?.items || []) add(d.id, d.count, 'Trading Post pickup');
   // Copies unlocked per legendary (the armory holds up to 2 of a ring or one-handed weapon, more runes/sigils).
@@ -69,6 +80,7 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices
   const used = new Map();     // id -> count taken from the account
   const missing = new Map();  // id -> count still needed (leaves only)
   const steps = [];           // crafting steps, children before parents
+  const opened = new Map();   // container id -> items already taken from one opened container
   const take = (id, n) => {
     const have = pool.get(id) || 0;
     const t = Math.min(have, n);
@@ -82,11 +94,29 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices
     if (!rest) return node;
     // Skip loops such as Mystic Forge material promotion (T6 needs T6): buy those instead.
     const next = new Set(path).add(id);
-    const ok = path.size < 14 && (recipes[id] || []).filter((x) => !x.ing.some(([i]) => next.has(i)));
+    let ok = path.size < 14 && (recipes[id] || []).filter((x) => !x.ing.some(([i]) => next.has(i)));
+    // Skip a recipe that needs something the account can't get (no recipe, not on the Trading Post,
+    // not earned, not from a collection) and doesn't hold: Eternity from Memory of Sunrise needs Sunrise in
+    // the armory. A recipe that uses such an item the account does hold goes first.
+    if (ok && ok.length > 1 && prices) {
+      const free = (i) => typeof i !== 'number' || recipes[i] || prices.has(i) || opts.earned?.[i] || opts.achFor?.[i];
+      const k = (x) => Math.ceil(rest / (x.out || 1));
+      const live = ok.filter((x) => x.ing.every(([i, c]) => free(i) || (pool.get(i) || 0) >= c * k(x)));
+      const held = live.filter((x) => x.ing.some(([i]) => !free(i)));
+      if (held.length) ok = held; else if (live.length) ok = live;
+    }
+    // A recipe that needs a recipe sheet the account hasn't learned goes last when another way exists
+    // (Gift of Claws: Ward Crafter Lucirae instead of buying Recipe: Gift of Claws).
+    if (ok && ok.length > 1 && opts.sheets) {
+      const free = ok.filter((x) => !x.sheet || opts.known?.has(x.learn) || x.sheet.some((sh) => (pool.get(sh) || 0) > 0));
+      if (free.length) ok = free;
+    }
     let r = ok && ok.length && pickRecipe(ok, pool, rest);
     if (r && cost && !root && prices.has(id)) {
       const crafts = Math.ceil(rest / (r.out || 1));
-      const craft = r.ing.reduce((s, [i, c]) => { const k = Math.max(0, c * crafts - (pool.get(i) || 0)); return k ? s + k * cost(i) : s; }, 0);
+      // A recipe sheet the account still needs counts too (no source at all: buy the item instead).
+      const sheet = r.sheet && opts.sheets && !opts.known?.has(r.learn) && !r.sheet.some((x) => (pool.get(x) || 0) > 0) ? Math.min(...r.sheet.map((x) => cost(x))) : 0;
+      const craft = sheet + r.ing.reduce((s, [i, c]) => { const k = Math.max(0, c * crafts - (pool.get(i) || 0)); return k ? s + k * cost(i) : s; }, 0);
       if (rest * prices.get(id) <= craft) r = null; // buying is cheaper
       // A vendor that wants wallet currency (or reward items) the account doesn't have is not a real
       // option when the item is on the Trading Post: buy it there instead.
@@ -97,13 +127,25 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices
       if (!r.ing.every(([i, c]) => i === 'c1' || (pool.get(i) || 0) >= c * crafts)) r = null;
     }
     if (!r) { missing.set(id, (missing.get(id) || 0) + rest); node.how = 'missing'; return node; }
+    // One opened container gives all it holds: a second item from a chest this plan already opens
+    // (Chest of Ancient Knowledge: Box of Recipes: The Device and Essence of Ancient Knowledge) is free.
+    if (r.src === 'open' && rest === 1) {
+      const c = r.ing[0][0], got = opened.get(c);
+      if (got && !got.has(id)) {
+        got.add(id);
+        node.how = 'open'; node.crafts = 1; node.from = c;
+        steps.push({ id, crafts: 1, src: 'open', out: 1, ing: r.ing, same: true });
+        return node;
+      }
+      if (!got) opened.set(c, new Set([id]));
+    }
     const crafts = Math.ceil(rest / (r.out || 1));
     node.how = r.src; node.crafts = crafts; node.vendor = r.vendor;
     for (const [ing, c] of r.ing) node.kids.push(need(ing, c * crafts, next, false));
     // Same item, same recipe again (e.g. ingots for two gifts): merge into the earlier step.
     const same = steps.find((s) => s.id === id && s.ing === r.ing);
     if (same) same.crafts += crafts;
-    else steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating, out: r.out || 1, ing: r.ing, vendor: r.vendor, note: r.note });
+    else steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating, out: r.out || 1, ing: r.ing, vendor: r.vendor, note: r.note, sheet: r.sheet, learn: r.learn, req: r.req, reqAch: r.reqAch, reqSkin: r.reqSkin, unlock: r.unlock });
     return node;
   };
   const tree = need(rootId, 1, new Set(), true);

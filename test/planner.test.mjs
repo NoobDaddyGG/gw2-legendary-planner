@@ -16,14 +16,14 @@ test('collectHoldings merges all locations and keeps where', () => {
     bank: [null, { id: 10, count: 30 }, { id: 3, count: 1 }],
     shared: [null],
     wallet: [{ id: 2, value: 5000 }],
-    characters: [{ name: 'Amlan', bags: [{ id: 99, inventory: [{ id: 10, count: 5 }, null] }], equipment: [{ id: 2 }] }],
+    characters: [{ name: 'Tester', bags: [{ id: 99, inventory: [{ id: 10, count: 5 }, null] }], equipment: [{ id: 2 }] }],
     armory: [{ id: 777, count: 1 }],
     delivery: { items: [{ id: 11, count: 4 }] },
   });
   assert.equal(holdings.get(10).total, 235);
-  assert.deepEqual(locations(10, holdings), [{ where: 'Material storage', count: 200 }, { where: 'Bank', count: 30 }, { where: 'Amlan', count: 5 }]);
+  assert.deepEqual(locations(10, holdings), [{ where: 'Material storage', count: 200 }, { where: 'Bank', count: 30 }, { where: 'Tester', count: 5 }]);
   assert.equal(holdings.get('c2').total, 5000);
-  assert.equal(holdings.get(2).where.get('Amlan (equipped)'), 1);
+  assert.equal(holdings.get(2).where.get('Tester (equipped)'), 1);
   assert.equal(holdings.get(11).total, 4);
   assert.ok(ownedLegendaries.has(777));
 });
@@ -65,4 +65,28 @@ test('plan stops at loops (promotion recipe needs its own output)', () => {
   const p = plan(1, recipes, new Map());
   assert.deepEqual([...p.missing], [[2, 10]]);
   assert.deepEqual(p.steps.map((s) => s.id), [1]);
+});
+
+test('readAccount gives a clear message for a wrong key', async () => {
+  const fake = async () => ({ ok: false, status: 401, json: async () => ({}) });
+  await assert.rejects(readAccount('k', fake), /not valid/);
+});
+
+test('legendaries worn from the armory are not spendable items', () => {
+  const { holdings } = collectHoldings({ characters: [{ name: 'Tester', bags: [], equipment: [
+    { id: 30703, location: 'EquippedFromLegendaryArmory' }, { id: 30704, location: 'LegendaryArmory' }, { id: 5, location: 'Equipped' }] }] });
+  assert.equal(holdings.has(30703), false);
+  assert.equal(holdings.has(30704), false);
+  assert.equal(holdings.get(5).total, 1);
+});
+
+test('a recipe needing an item the account cannot get is skipped; a held one is preferred', () => {
+  // 1 <- 2 + 3 (2, 3 buyable) or 1 <- 4 + 5 (memories: no recipe, no price)
+  const recipes = { 1: [{ src: 'mf', out: 1, ing: [[2, 1], [3, 1]] }, { src: 'mf', out: 1, ing: [[4, 1], [5, 1]] }] };
+  const prices = new Map([[2, 100], [3, 100]]);
+  assert.deepEqual([...plan(1, recipes, new Map(), undefined, prices).missing].map(([i]) => i), [2, 3]);
+  const h = new Map([[4, { total: 1, where: new Map() }], [5, { total: 1, where: new Map() }]]);
+  const p = plan(1, recipes, h, undefined, prices);
+  assert.equal(p.missing.size, 0);
+  assert.equal(p.used.get(4), 1);
 });

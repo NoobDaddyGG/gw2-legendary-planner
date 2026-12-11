@@ -1,5 +1,5 @@
 // Ranks every legendary for one account: days to finish first (time gates), then gold.
-import { plan, unitCosts } from './planner.js?v=17';
+import { plan, unitCosts } from './planner.js?v=18';
 
 // Time gates, matched by item name. Rates are per account and are estimates for a regular player.
 // daily: crafting limit per day. perDay: typical earn rate per day. Leaves with no price and
@@ -110,11 +110,17 @@ export function achProgress(data, id, progress) {
 
 // counts: Map(id -> copies unlocked in the legendary armory), optional. A legendary with every copy the
 // armory allows (data.armoryMax, default 1) is complete: 100% covered, nothing to plan.
-export function rankAll(data0, holdings, owned, prices, progress = null, counts = null) {
+// opt.only: rank just these legendary ids (tests); the rest still count as "never bought whole".
+// opt.known: Set of recipe ids the account knows (/v2/account/recipes); null = unknown, so every recipe
+// sheet is planned. opt.crafting: Map(discipline -> best rating on any character); null = unknown.
+// opt.skins: Set of skin ids the account has (/v2/account/skins); null = unknown, so none.
+export function rankAll(data0, holdings, owned, prices, progress = null, counts = null, opt = {}) {
+  const { only = null, known = null, crafting = null, skins = null } = opt;
   // Re-buy offers (Grandmaster Craftsman Hobbs sells a collection's reward again) only count once that
   // collection is done; before that the item comes from the collection itself.
+  // Offers that need a skin nobody can plan for (Hobbs: the precursor's own skin) only count with that skin.
   const data = { ...data0, recipes: Object.fromEntries(Object.entries(data0.recipes).map(([i, rs]) =>
-    [i, rs.some((r) => r.rebuy) ? rs.filter((r) => !r.rebuy || progress?.get(r.rebuy)?.done) : rs])) };
+    [i, rs.some((r) => r.rebuy || r.reqSkin) ? rs.filter((r) => (!r.rebuy || progress?.get(r.rebuy)?.done) && (!r.reqSkin || r.unlock || skins?.has(r.reqSkin))) : rs])) };
   // A reward box whose collection is done and that the account no longer holds is gone: drop "open it"
   // where the item has another way (Solution: Upper Bound from the Aetherblade Quartermaster).
   if (progress) for (const [i, rs] of Object.entries(data.recipes)) {
@@ -126,7 +132,7 @@ export function rankAll(data0, holdings, owned, prices, progress = null, counts 
   const name = (id) => data.items[id]?.n || String(id);
   const cost = unitCosts(data.recipes, prices);
   const rows = [];
-  for (const id of data.legendaries) {
+  for (const id of only || data.legendaries) {
     if (!data.recipes[id] && !data.achFor?.[id]) continue;
     // Pass 1: the cheapest plan. Then decide, per missing part that a collection gives, whether to do
     // the collection (always when it can't be bought; when it can, only if the collection is cheaper).
@@ -138,7 +144,8 @@ export function rankAll(data0, holdings, owned, prices, progress = null, counts 
     // The legendary is made, never bought whole: no Trading Post price for it or for the container
     // it is opened from (Aetheric Anchor for Ancora).
     const base = new Map(prices);
-    base.delete(id);
+    // No legendary is bought whole, also inside another one (Sunrise and Twilight for Eternity).
+    for (const l of data.legendaries) base.delete(l);
     for (const r of data.recipes[id] || []) if (r.src === 'open') for (const [i] of r.ing) base.delete(i);
     // One free copy from an achievement's choice box (Eikasia: pick light, medium or heavy). Extra copies
     // come from a vendor. Achievement not done, or its box still unopened: use the box. Done and the
@@ -149,14 +156,50 @@ export function rankAll(data0, holdings, owned, prices, progress = null, counts 
       const used = opens.every((r) => r.ing.every(([c]) => (data.achFor[c] || []).some((a) => progress?.get(Number(a))?.done) && !(holdings.get(c)?.total > 0)));
       recipes = { ...data.recipes, [id]: data.recipes[id].filter((r) => (used ? !opens.includes(r) : r.src !== 'vendor')) };
     }
-    const p1 = plan(id, recipes, holdings, undefined, base, { earned: data.earned });
+    const popts = { earned: data.earned, achFor: data.achFor, sheets: true, known };
+    // Recipe sheets: a crafting step whose recipe the account doesn't know needs its sheet first
+    // (bought once, like Recipe: Gift of Metal from Miyani). Planned like any other item.
+    const sheets = new Map();
+    // Several sheets can teach one recipe (Prismatic Lodestone: every Gen 2 precursor's box). Pick one the
+    // account holds, else one from a collection this legendary already needs, else one that can be bought,
+    // else any from a collection.
+    const achsOf = (x) => [...(data.achFor?.[x] || []), ...(data.recipes[x] || []).filter((r) => r.src === 'open').flatMap((r) => data.achFor?.[r.ing[0][0]] || [])].map(Number);
+    // Collections this plan already touches: chosen sheets, routes, and anything missing or opened in it.
+    const mine = (pl) => new Set([...sheets.keys(), ...pl.missing.keys(), ...pl.steps.filter((s) => s.src === 'open').map((s) => s.ing[0][0])]
+      .flatMap(achsOf).concat((routes || []).flatMap((r) => r.chain.map((c) => c.id))));
+    const pickSheet = (list, pl) => {
+      const m = mine(pl);
+      const score = (x) => (holdings.get(x)?.total > 0 ? 0 : achsOf(x).some((a) => m.has(a)) ? 1 : Number.isFinite(cost(x)) ? 2 : achsOf(x).length ? 3 : 4);
+      return [...list].sort((a, b) => score(a) - score(b))[0];
+    };
+    let routes = null;
+    const newSheets = (pl) => {
+      let k = 0;
+      // Steps with one possible sheet first, so a shared recipe can reuse that sheet's collection.
+      for (const st of [...pl.steps].sort((a, b) => (a.sheet?.length || 0) - (b.sheet?.length || 0))) {
+        // (A recipe a collection teaches is planned through that collection instead: data.needs.)
+        if (st.sheet && !data.needs?.[st.id] && !known?.has(st.learn) && !st.sheet.some((x) => sheets.has(x))) { sheets.set(pickSheet(st.sheet, pl), 1); k++; }
+        // A vendor that needs a skin first: plan the item that unlocks it (exotic Triumphant piece).
+        if (st.unlock && !skins?.has(st.reqSkin) && !sheets.has(st.unlock)) { sheets.set(st.unlock, 1); k++; }
+      }
+      return k;
+    };
+    const goalPlan = (goal, pr) => {
+      const q = plan('goal', { ...recipes, goal: [{ src: 'goal', out: 1, ing: [...goal] }] }, holdings, undefined, pr, popts);
+      q.steps = q.steps.filter((s) => s.id !== 'goal');
+      q.extraTree = q.tree.kids.slice(1);
+      q.tree = q.tree.kids[0];
+      return q;
+    };
+    let p1 = plan(id, recipes, holdings, undefined, base, popts);
+    for (let k = 0; k < 3 && newSheets(p1); k++) p1 = goalPlan(new Map([[id, 1], ...sheets]), base);
     const inTree = new Set();
     const mark = (n) => { inTree.add(n.id); n.kids.forEach(mark); };
     mark(p1.tree);
-    const routes = [];
+    routes = [];
     let p = p1;
-    for (let pass = 0; pass < 4; pass++) {
-      let added = 0;
+    for (let pass = 0; pass < 5; pass++) {
+      let added = newSheets(p);
       for (const [i, n] of p.missing) {
         if (routes.some((r) => r.id === i)) continue;
         const best = bestChain(data, i, progress, n); // a collection that gives it wins over "earn it"
@@ -171,7 +214,7 @@ export function rankAll(data0, holdings, owned, prices, progress = null, counts 
       }
       if (!added) break;
       // Collections shared by two routes cost once.
-      const seen = new Set(), goal = new Map([[id, 1]]);
+      const seen = new Set(), goal = new Map([[id, 1], ...sheets]);
       for (const r of routes) {
         const own = r.chain.filter((c) => !seen.has(c.id));
         own.forEach((c) => seen.add(c.id));
@@ -182,14 +225,21 @@ export function rankAll(data0, holdings, owned, prices, progress = null, counts 
       // so a part made from them is crafted, not bought (Fledgling Constellation for Wages of Stars).
       const pr = new Map(base);
       for (const r of routes) pr.set(r.id, 0);
-      p = plan('goal', goalRecipes, holdings, undefined, pr, { earned: data.earned });
+      p = plan('goal', goalRecipes, holdings, undefined, pr, popts);
       p.steps = p.steps.filter((s) => s.id !== 'goal');
       p.extraTree = p.tree.kids.slice(1);
       p.tree = p.tree.kids[0];
     }
+    // Crafting levels: a step needs one character at the recipe's rating in one of its disciplines.
+    const skills = [];
+    if (crafting) for (const st of p.steps) {
+      if (st.src !== 'craft' || !st.rating || !st.disc?.length) continue;
+      const best = Math.max(0, ...st.disc.map((d) => crafting.get(d) || 0));
+      if (best < st.rating && !skills.some((x) => x.disc.join() === st.disc.join() && x.rating >= st.rating)) skills.push({ disc: st.disc, rating: st.rating, have: best, id: st.id });
+    }
     // Steps that need an achievement first: vendors that only sell after it (Dugan, Agaleus Container)
     // and recipes a collection teaches (The Mechanism from Astralaria III).
-    for (const st of p.steps) for (const a of data.needs?.[st.id] || []) {
+    for (const st of p.steps) for (const a of [...(data.needs?.[st.id] || []), ...(st.reqAch || [])]) {
       if (routes.some((r) => r.chain.some((c) => c.id === a))) continue;
       const chain = achChain(data, a).map((x) => ({ id: x, ...achProgress(data, x, progress) }));
       routes.push({ id: st.id, need: 0, chain, done: chain.reduce((s, c) => s + c.current, 0), total: chain.reduce((s, c) => s + c.max, 0), extra: new Map(), unlock: true });
@@ -197,7 +247,18 @@ export function rankAll(data0, holdings, owned, prices, progress = null, counts 
     const routed = new Set(routes.filter((r) => !r.unlock).map((r) => r.id));
     const blockers = [], currencies = [], collections = routes;
     let gold = 0, haveValue = 0, needValue = 0;
-    for (const [i, n] of p.used) { const c = cost(i); if (Number.isFinite(c)) haveValue += n * c; }
+    // A held item with no price that stands in for a bought part (Memory of Sunrise instead of Sunrise)
+    // is worth what it saves: the other recipe's cost, shared by the price-less ingredients.
+    const stands = (i) => {
+      const s = p.steps.find((x) => x.ing.some(([j]) => j === i));
+      if (!s) return NaN;
+      const sum = (ing) => ing.reduce((t, [j, k]) => t + k * cost(j), 0);
+      const alt = Math.min(...(data.recipes[s.id] || []).filter((r) => r.ing !== s.ing).map((r) => sum(r.ing)));
+      const fin = s.ing.filter(([j]) => Number.isFinite(cost(j))), inf = s.ing.filter(([j]) => !Number.isFinite(cost(j)));
+      if (!Number.isFinite(alt)) return NaN;
+      return Math.max(0, alt - sum(fin)) / inf.length / s.ing.find(([j]) => j === i)[1];
+    };
+    for (const [i, n] of p.used) { let c = cost(i); if (!Number.isFinite(c)) c = stands(i); if (Number.isFinite(c)) haveValue += n * c; }
     for (const [i, n] of p.missing) {
       const g = GATES[name(i)], e = data.earned?.[i];
       if (routed.has(i)) continue;
@@ -232,21 +293,24 @@ export function rankAll(data0, holdings, owned, prices, progress = null, counts 
     blockers.sort((a, b) => (b.days ?? 1e9) - (a.days ?? 1e9));
     // Honest coverage: materials (by gold value) and collection steps count equally; time-gated and
     // unknown-source items still missing keep it below 100%. 100% only when nothing is missing.
-    const mat = haveValue + needValue ? haveValue / (haveValue + needValue) : (p.missing.size ? 0 : 1);
+    // A part a collection gives is counted by the collection's steps, not as a missing material
+    // (Prismatic Champion's Regalia is only a collection: no materials part at all).
+    const unrouted = [...p.missing.keys()].some((i) => !routed.has(i));
+    const mat = haveValue + needValue ? haveValue / (haveValue + needValue) : (unrouted ? 0 : 1);
     const colDone = collections.reduce((s, c) => s + c.done, 0), colTotal = collections.reduce((s, c) => s + c.total, 0);
-    const parts = [mat];
+    const parts = haveValue + needValue || unrouted || !colTotal ? [mat] : [];
     if (colTotal) parts.push(colDone / colTotal);
     for (const b of blockers) parts.push(0);
     let covered = parts.reduce((s, x) => s + x, 0) / parts.length;
     if (p.missing.size && covered > 0.99) covered = 0.99;
     rows.push({ id, name: name(id), owned: owned.has(id), days, colDays, gold: Math.round(gold), covered, materials: mat,
-      collections, colDone, colTotal, unknown: blockers.filter((b) => b.days === null).length, blockers, currencies, plan: p });
+      collections, colDone, colTotal, unknown: blockers.filter((b) => b.days === null).length, blockers, currencies, skills, plan: p });
   }
   for (const r of rows) {
     r.copies = counts?.get(r.id) || (r.owned ? 1 : 0);
     r.maxCopies = data0.armoryMax?.[r.id] || 1;
     r.complete = r.owned && r.copies >= r.maxCopies;
-    if (r.complete) Object.assign(r, { covered: 1, materials: 1, days: 0, gold: 0, unknown: 0, blockers: [], currencies: [] });
+    if (r.complete) Object.assign(r, { covered: 1, materials: 1, days: 0, gold: 0, unknown: 0, blockers: [], currencies: [], skills: [] });
   }
   // Not owned first; fully known plans first; fewest days; fewest unknown-source items; then least gold.
   rows.sort((a, b) => a.owned - b.owned || (a.unknown > 0) - (b.unknown > 0) || a.days - b.days || a.unknown - b.unknown || a.gold - b.gold);

@@ -32,7 +32,7 @@ for (const r of rankAll(data, new Map(), new Set(data.legendaries), prices, null
 // Account that holds every missing item of the empty plan: nothing may be missing any more.
 for (const r0 of empty) {
   const hold = new Map([...r0.plan.missing].filter(([i]) => i !== 'c1'));
-  const [r] = rankAll({ ...data, legendaries: [r0.id] }, H(hold), new Set(), prices, null);
+  const [r] = rankAll(data, H(hold), new Set(), prices, null, null, { only: [r0.id] });
   // Held materials can make crafting cheaper than buying a part, which may add a coin-vendor item
   // (Thermocatalytic Reagent): allowed. Anything else left is a problem.
   const coinOnly = (i) => (data.recipes[i] || []).some((x) => x.src === 'vendor' && x.ing.every(([c]) => c === 'c1')) || prices.get(i) < 2000;
@@ -48,4 +48,32 @@ for (const r of rankAll(data, new Map(), new Set(), prices, allDone)) {
   if (u.length) bad(r.name, `collections done: unknown ${u.map((b) => n(b.id))}`);
   if (r.collections.some((c) => !c.unlock && c.chain.some((x) => !x.done))) bad(r.name, 'collections done but a route still shows open steps');
 }
+// No legendary is ever bought whole, also not as a part of another (Sunrise and Twilight for Eternity).
+const legs = new Set(data.legendaries);
+for (const r of empty) for (const [i] of r.plan.missing) if (legs.has(i) && i !== r.id) bad(r.name, `buys the legendary ${n(i)} whole`);
+// A part that only comes from a held item takes that item (Eternity from Memory of Sunrise/Twilight).
+for (const r0 of empty) for (const st of r0.plan.steps) {
+  const rs = data.recipes[st.id] || [];
+  const alt = rs.find((x) => x.ing !== st.ing && x.ing.some(([i]) => typeof i === 'number' && !data.recipes[i] && !prices.has(i) && !data.earned?.[i] && !data.achFor?.[i]));
+  if (!alt) continue;
+  const times = Math.ceil(st.crafts * st.out / (alt.out || 1));
+  const hold = new Map(alt.ing.filter(([i]) => typeof i === 'number').map(([i, k]) => [i, k * times]));
+  const [r] = rankAll(data, H(hold), new Set(), prices, null, null, { only: [r0.id] });
+  if (![...hold.keys()].every((i) => r.plan.used.get(i))) bad(r0.name, `holds ${[...hold.keys()].map(n)} but the plan does not use them`);
+}
+// A legendary that only comes from collections: coverage is the share of collection steps done.
+for (const r of rankAll(data, new Map(), new Set(), prices, null)) {
+  if (r.colTotal && [...r.plan.missing.keys()].every((i) => r.collections.some((c) => c.id === i && !c.unlock)) && !r.plan.used.size
+    && r.covered !== r.colDone / r.colTotal && !r.blockers.length) bad(r.name, `collection-only but covered ${r.covered}`);
+}
+// Every recipe learned and every skin unlocked: no recipe sheet or skin-unlock item is planned.
+const allRs = Object.values(data.recipes).flat();
+const known = new Set(allRs.map((r) => r.learn).filter(Boolean)), skins = new Set(allRs.map((r) => r.reqSkin).filter(Boolean));
+const unlockIds = new Set([...(data.sheetIds || []), ...allRs.map((r) => r.unlock).filter(Boolean)]);
+for (const r of rankAll(data, new Map(), new Set(), prices, null, null, { known, skins })) {
+  const extra = [...r.plan.steps.map((s) => s.id), ...r.plan.missing.keys()].filter((i) => unlockIds.has(i) && !r.plan.tree.kids.some((k) => k.id === i));
+  if (extra.length) bad(r.name, `all recipes and skins known but still plans ${[...new Set(extra)].map(n).join(', ')}`);
+}
+// Without that knowledge, every planned sheet is a real step: sold somewhere, or from a collection.
+for (const r of empty) for (const [i] of r.plan.missing) if (data.sheetIds?.includes(i) && !prices.has(i) && !data.earned?.[i] && !r.collections.some((c) => c.id === i)) bad(r.name, `recipe sheet ${n(i)} has no source`);
 console.log(fails.length ? fails.join('\n') : 'all states pass', `\nlegendaries ${data.legendaries.length}, problems ${fails.length}`);

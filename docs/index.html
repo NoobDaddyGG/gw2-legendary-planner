@@ -77,7 +77,7 @@
       <button id="browse" class="ghost">Browse without a key</button>
     </div>
     <label class="note"><input type="checkbox" id="remember"> Remember the key on this device</label>
-    <p class="note">Needs these permissions: account, inventories, characters, wallet, progression (for collections). Tradingpost is optional. Make a key at <a href="https://account.arena.net/applications" target="_blank" rel="noopener">account.arena.net/applications</a>. The key stays in your browser and is only sent to the official GW2 API.</p>
+    <p class="note">Needs these permissions: account, inventories, characters, wallet, progression (for collections), unlocks (for legendaries you own). Tradingpost is optional. Make a key at <a href="https://account.arena.net/applications" target="_blank" rel="noopener">account.arena.net/applications</a>. The key stays in your browser and is only sent to the official GW2 API.</p>
     <p id="status" class="note" aria-live="polite"></p>
   </section>
 
@@ -106,8 +106,8 @@
   </footer>
 </main>
 <script type="module">
-import { readAccount, locations } from './planner.js?v=17';
-import { rankAll, fetchPrices } from './rank.js?v=17';
+import { readAccount, locations } from './planner.js?v=18';
+import { rankAll, fetchPrices } from './rank.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,7 +138,7 @@ const status = (msg, err) => { $('status').innerHTML = err ? `<span class="err">
 async function load() {
   if (data) return;
   status('Loading recipes and Trading Post prices...');
-  data = await fetch(`recipes.json?v=17&h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
+  data = await fetch(`recipes.json?v=18&h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
   $('updated').textContent = new Date(data.updated).toLocaleDateString();
   prices = await fetchPrices(data);
 }
@@ -158,10 +158,12 @@ async function run(useKey) {
     withKey = useKey;
     // The armory can hold more than one copy of rings and weapons: rankAll marks a legendary complete
     // only when every copy is unlocked; otherwise its plan is for the next copy.
-    rows = rankAll(data, account.holdings, account.ownedLegendaries, prices, account.progress, account.armoryCounts);
+    rows = rankAll(data, account.holdings, account.ownedLegendaries, prices, account.progress, account.armoryCounts,
+      { known: account.knownRecipes || null, skins: account.skins || null, crafting: useKey && account.crafting?.size ? account.crafting : null });
     $('listTitle').textContent = useKey ? 'Your ranking' : 'Ranking for an empty account';
     let msg = useKey ? `Done. ${account.holdings.size.toLocaleString()} different items found in your account.` : 'Showing costs from zero. Paste a key to rank by what you own.';
     if (useKey && !account.progress) msg += ' Your key has no "progression" permission, so collection progress shows as not started.';
+    if (useKey && !account.armoryKnown) msg += ' Your key has no "unlocks" permission, so legendaries you already own are not marked as done, and recipe sheets and armor skins are planned as not unlocked yet.';
     status(msg);
     drawList();
     route();
@@ -225,12 +227,13 @@ function guide(r) {
   }
   for (const b of r.blockers) s.push(b.days ? `${item(b.id, b.need)}: ${esc(b.why)}, about ${b.days} days. Start this early.` : b.once ? `${item(b.id, b.need)}: ${esc(b.why)}` : `Get ${item(b.id, b.need)}: earned in game (not on the Trading Post). The link opens the wiki page on where to get it.`);
   for (const c of r.currencies) s.push(`Collect ${item(c.id, c.need)} (wallet currency).`);
+  for (const k of r.skills || []) s.push(`Level crafting: ${item(k.id)} needs ${esc(k.disc.join(' or '))} at ${k.rating}. Your best is ${k.have}. Levelling costs extra materials and gold that are not counted here.`);
   const buy = [...r.plan.missing].filter(([id]) => prices.has(id));
   if (buy.length) s.push(`Buy on the Trading Post: ${buy.map(([id, n]) => `${n.toLocaleString()} ${esc(name(id))}`).join(', ')} (${coins(buy.reduce((t, [id, n]) => t + n * prices.get(id), 0))}).`);
   for (const st of r.plan.steps) {
     const ing = (st.ing || []).map(([id, n]) => `${(n * st.crafts).toLocaleString()} ${esc(name(id))}`).join(', ');
     const made = st.crafts * (st.out || 1);
-    if (st.src === 'vendor') s.push(`Buy ${item(st.id, made)} from ${esc(st.vendor || 'a vendor')} for ${ing}.${st.note ? ` ${esc(st.note)}` : ''}`);
+    if (st.src === 'vendor') s.push(`Buy ${item(st.id, made)} from ${esc(st.vendor || 'a vendor')} for ${ing}.${st.req ? ` Needs: ${esc(st.req)}.` : ''}${st.note ? ` ${esc(st.note)}` : ''}${data.sheetIds?.includes(st.id) ? ' Then use it to learn the recipe.' : ''}`);
     else if (st.src === 'open') s.push(`Open ${esc(name(st.ing[0][0]))} and choose ${item(st.id)}.`);
     else if (st.src === 'salvage') s.push(`Salvage ${esc(name(st.ing[0][0]))} to get ${item(st.id)}.`);
     else if (st.src === 'mf') s.push(`Mystic Forge: ${ing} → ${item(st.id, made)}${st.crafts > 1 ? ` (${st.crafts} forges)` : ''}.`);
