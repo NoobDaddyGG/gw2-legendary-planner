@@ -106,8 +106,8 @@
   </footer>
 </main>
 <script type="module">
-import { readAccount, locations } from './planner.js?v=15';
-import { rankAll, fetchPrices } from './rank.js?v=15';
+import { readAccount, locations } from './planner.js?v=16';
+import { rankAll, fetchPrices } from './rank.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,7 +138,7 @@ const status = (msg, err) => { $('status').innerHTML = err ? `<span class="err">
 async function load() {
   if (data) return;
   status('Loading recipes and Trading Post prices...');
-  data = await fetch(`recipes.json?v=15&h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
+  data = await fetch(`recipes.json?v=16&h=${Math.floor(Date.now() / 3.6e6)}`).then((r) => r.json()); // hourly cache-bust
   $('updated').textContent = new Date(data.updated).toLocaleDateString();
   prices = await fetchPrices(data);
 }
@@ -161,7 +161,12 @@ async function run(useKey) {
     // that its plan is for another copy.
     const counts = account.armoryCounts || new Map(), maxOf = (id) => data.armoryMax?.[id] || 1;
     rows = rankAll(data, account.holdings, account.ownedLegendaries, prices, account.progress);
-    for (const r of rows) { r.copies = counts.get(r.id) || 0; r.maxCopies = maxOf(r.id); }
+    for (const r of rows) {
+      r.copies = counts.get(r.id) || 0; r.maxCopies = maxOf(r.id);
+      // Every copy the armory allows is unlocked (Aurora: 1): nothing left to plan.
+      r.complete = r.owned && r.copies >= r.maxCopies;
+      if (r.complete) { r.covered = 1; r.days = 0; r.gold = 0; }
+    }
     $('listTitle').textContent = useKey ? 'Your ranking' : 'Ranking for an empty account';
     let msg = useKey ? `Done. ${account.holdings.size.toLocaleString()} different items found in your account.` : 'Showing costs from zero. Paste a key to rank by what you own.';
     if (useKey && !account.progress) msg += ' Your key has no "progression" permission, so collection progress shows as not started.';
@@ -182,7 +187,7 @@ function drawList() {
       : top?.col ? `<span class="chip col">${esc(data.ach[(top.col.chain.find((x) => !x.done) || top.col.chain.at(-1)).id]?.n || name(top.col.id))}</span>`
       : top ? `<span class="chip ${top.days === null ? 'warn' : ''}">${esc(name(top.id))}${top.days ? ` · ${top.days}d` : ''}</span>` : '<span class="chip ok">None</span>';
     return `<tr data-id="${r.id}"><td>${i + 1}</td><td>${item(r.id)}</td><td class="num">${pct(r.covered)}${bar(r.covered)}</td>
-      <td class="num hide-sm">${r.colTotal ? `${r.colDone}/${r.colTotal}` : '-'}</td><td class="num">${r.days || '-'}</td><td class="num">${coins(r.gold)}</td><td class="hide-sm">${blocker}</td></tr>`;
+      <td class="num hide-sm">${r.colTotal ? `${r.colDone}/${r.colTotal}` : '-'}</td><td class="num">${r.days || '-'}</td><td class="num">${r.complete ? '-' : coins(r.gold)}</td><td class="hide-sm">${blocker}</td></tr>`;
   }).join('');
 }
 
@@ -253,6 +258,12 @@ function detail(r) {
   const chains = r.collections.flatMap((c) => c.chain);
   const uniq = [...new Map(chains.map((c) => [c.id, c])).values()];
   const steps = guide(r);
+  if (r.complete) {
+    $('detail').innerHTML = `<section class="card"><p><a href="#">← Back to the ranking</a></p>
+      <div class="row between"><h2 class="item big">${icon(r.id)}${esc(r.name)}</h2><span class="chip ok">Already unlocked in your legendary armory</span></div>
+      <p>You have ${r.maxCopies > 1 ? `all ${r.maxCopies} copies` : 'it'}${r.maxCopies > 1 ? '' : ' (the armory holds one copy of this item)'}. Nothing left to do.</p></section>`;
+    return;
+  }
   $('detail').innerHTML = `
     <section class="card">
       <p><a href="#">← Back to the ranking</a></p>
