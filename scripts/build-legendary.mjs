@@ -95,6 +95,12 @@ for (const [id, c] of Object.entries(acquire.coll || {})) {
   ach[id] = { n: c.n, req: a?.requirement || a?.description || ach[id]?.req || '', max: tiers.length ? tiers[tiers.length - 1].count : 1,
     bits: c.bits, pre: c.pre, sub: c.sub, reward: c.reward, how: c.how, ...(c.leg ? { leg: 1 } : {}) };
 }
+// Hand-checked play time for long collections (Seasons of the Dragons: 24 Return metas).
+for (const [n, d] of Object.entries(curated.collDays || {})) {
+  const a = Object.keys(ach).find((x) => ach[x].n === n);
+  if (!a) throw new Error(`collDays: unknown collection ${n}`);
+  ach[a].days = d;
+}
 for (const [item, [a, k]] of Object.entries(acquire.gives || {})) {
   (achFor[item] ||= []).includes(a) || achFor[item].push(a);
   if (!ach[a].reward.some(([i]) => i === Number(item))) ach[a].reward.push([Number(item), k]);

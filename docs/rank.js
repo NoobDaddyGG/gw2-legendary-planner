@@ -1,5 +1,5 @@
 // Ranks every legendary for one account: days to finish first (time gates), then gold.
-import { plan, unitCosts } from './planner.js?v=12';
+import { plan, unitCosts } from './planner.js?v=13';
 
 // Time gates, matched by item name. Rates are per account and are estimates for a regular player.
 // daily: crafting limit per day. perDay: typical earn rate per day. Leaves with no price and
@@ -187,7 +187,17 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
       if (g?.daily) blockers.push({ id: s.id, need: s.crafts, why: g.why, days: DAY(g, s.crafts) });
     }
     collections.sort((a, b) => byTier(data)(a.chain.at(-1).id, b.chain.at(-1).id));
-    const days = Math.max(0, ...blockers.map((b) => b.days || 0));
+    // Collections take play time too. Rough estimate: about 8 collection steps a day, or a
+    // hand-checked figure for long ones (data.ach[id].days). A chain is done in order, so they add up.
+    const colSeen = new Set();
+    let colDays = 0;
+    for (const c of collections) for (const x of c.chain) {
+      if (colSeen.has(x.id) || x.done) continue;
+      colSeen.add(x.id);
+      const a = data.ach[x.id];
+      colDays += a.days ?? Math.ceil(Math.max(1, x.max - x.current) / 8);
+    }
+    const days = Math.max(colDays, ...blockers.map((b) => b.days || 0));
     blockers.sort((a, b) => (b.days ?? 1e9) - (a.days ?? 1e9));
     // Honest coverage: materials (by gold value) and collection steps count equally; time-gated and
     // unknown-source items still missing keep it below 100%. 100% only when nothing is missing.
@@ -198,7 +208,7 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
     for (const b of blockers) parts.push(0);
     let covered = parts.reduce((s, x) => s + x, 0) / parts.length;
     if (p.missing.size && covered > 0.99) covered = 0.99;
-    rows.push({ id, name: name(id), owned: owned.has(id), days, gold: Math.round(gold), covered, materials: mat,
+    rows.push({ id, name: name(id), owned: owned.has(id), days, colDays, gold: Math.round(gold), covered, materials: mat,
       collections, colDone, colTotal, unknown: blockers.filter((b) => b.days === null).length, blockers, currencies, plan: p });
   }
   // Not owned first; fully known plans first; fewest days; fewest unknown-source items; then least gold.

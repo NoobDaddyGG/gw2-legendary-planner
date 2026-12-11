@@ -106,8 +106,8 @@
   </footer>
 </main>
 <script type="module">
-import { readAccount, locations } from './planner.js?v=12';
-import { rankAll, fetchPrices } from './rank.js?v=12';
+import { readAccount, locations } from './planner.js?v=13';
+import { rankAll, fetchPrices } from './rank.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -257,7 +257,7 @@ function detail(r) {
         <div class="stat"><span>Covered</span><b>${pct(r.covered)}</b>${bar(r.covered)}</div>
         <div class="stat"><span>Materials owned (by value)</span><b>${pct(r.materials)}</b>${bar(r.materials, 'mat')}</div>
         <div class="stat"><span>Collection steps</span><b>${r.colTotal ? `${r.colDone} / ${r.colTotal}` : 'None'}</b>${r.colTotal ? bar(r.colDone / r.colTotal, 'col') : ''}</div>
-        <div class="stat"><span>Days (time gates) · gold to buy</span><b>${r.days || 0}d · ${coins(r.gold)}</b></div>
+        <div class="stat"><span>Days (estimate) · gold to buy</span><b>${r.days || 0}d · ${coins(r.gold)}</b>${r.colDays ? `<small>Collections about ${r.colDays}d</small>` : ""}</div>
       </div>
       ${withKey && !account.progress ? '<p class="note err">Your API key has no "progression" permission, so collection progress shows as not started.</p>' : ''}
       ${!withKey ? '<p class="note">No API key: this is the plan from zero. Paste a key to see what you already have.</p>' : ''}

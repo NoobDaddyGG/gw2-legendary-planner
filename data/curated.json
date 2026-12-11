@@ -357,5 +357,9 @@
     900
    ]
   ]
+ },
+ "_collDays": "Play days for long collections where the 8-steps-a-day estimate is far off. Rough estimates.",
+ "collDays": {
+  "Seasons of the Dragons": 48
  }
 }
