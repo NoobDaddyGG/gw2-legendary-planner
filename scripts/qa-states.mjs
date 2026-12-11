@@ -48,6 +48,13 @@ for (const r of rankAll(data, new Map(), new Set(), prices, allDone)) {
   if (u.length) bad(r.name, `collections done: unknown ${u.map((b) => n(b.id))}`);
   if (r.collections.some((c) => !c.unlock && c.chain.some((x) => !x.done))) bad(r.name, 'collections done but a route still shows open steps');
 }
+// Steps can be followed in order: parts, the recipe sheet and the skin unlock come before the step using them.
+for (const r of empty) r.plan.steps.forEach((st, k) => {
+  for (const x of [...st.ing.map(([i]) => i), ...(st.sheet || []), st.unlock].filter(Boolean)) {
+    const j = r.plan.steps.findIndex((s) => s.id === x);
+    if (j > k) bad(r.name, `${n(x)} comes after the step that needs it`);
+  }
+});
 // No legendary is ever bought whole, also not as a part of another (Sunrise and Twilight for Eternity).
 const legs = new Set(data.legendaries);
 for (const r of empty) for (const [i] of r.plan.missing) if (legs.has(i) && i !== r.id) bad(r.name, `buys the legendary ${n(i)} whole`);

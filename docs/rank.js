@@ -1,5 +1,5 @@
 // Ranks every legendary for one account: days to finish first (time gates), then gold.
-import { plan, unitCosts } from './planner.js?v=18';
+import { plan, unitCosts } from './planner.js?v=19';
 
 // Time gates, matched by item name. Rates are per account and are estimates for a regular player.
 // daily: crafting limit per day. perDay: typical earn rate per day. Leaves with no price and
@@ -229,6 +229,21 @@ export function rankAll(data0, holdings, owned, prices, progress = null, counts 
       p.steps = p.steps.filter((s) => s.id !== 'goal');
       p.extraTree = p.tree.kids.slice(1);
       p.tree = p.tree.kids[0];
+    }
+    // Steps in an order a player can follow: what a step uses (parts, its recipe sheet, its skin unlock)
+    // comes first. A stable sort, so the plan's own order stays where it already works.
+    {
+      const at = new Map(p.steps.map((s, k) => [s.id, k]));
+      const out = [], done = new Set();
+      const visit = (k) => {
+        if (done.has(k)) return;
+        done.add(k);
+        const s = p.steps[k];
+        for (const x of [...s.ing.map(([i]) => i), ...(s.sheet || []), s.unlock]) if (at.has(x)) visit(at.get(x));
+        out.push(s);
+      };
+      p.steps.forEach((_, k) => visit(k));
+      p.steps = out;
     }
     // Crafting levels: a step needs one character at the recipe's rating in one of its disciplines.
     const skills = [];
