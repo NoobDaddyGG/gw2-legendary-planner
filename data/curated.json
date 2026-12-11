@@ -211,6 +211,14 @@
   "Exquisite Serpentite Jewel": {
    "perDay": 3,
    "how": "Thunderhead Peaks: 3 a day from the Resplendent Hidden Chest in The Hammer's Hoard, plus 0-3 from The Oil Floes and Thunderhead Keep metas (once a day per character)."
+  },
+  "Charged Quartz Crystal": {
+   "perDay": 1,
+   "how": "Once a day: charge 25 Quartz Crystals at a charged quartz node (e.g. in your home instance or guild hall)."
+  },
+  "Meteorite Ore": {
+   "perDay": 10,
+   "how": "Random drop from orichalcum nodes on any map while Astralaria III: The Mechanism is unlocked. Rate is a rough estimate."
   }
  },
  "currencies": {
@@ -228,29 +236,9 @@
   }
  },
  "containers": {
-  "105653": [
-   105497,
-   "Ancora Pax"
-  ],
-  "106273": [
-   105497,
-   "Ancora Bellum"
-  ],
-  "106658": [
-   105743,
-   "Selachimorpha"
-  ],
-  "105921": [
-   105743,
-   "Selachimorpha"
-  ],
-  "106178": [
-   105743,
-   "Selachimorpha"
-  ],
-  "105317": [
-   105311,
-   "Eikasia, Mists-Grasper"
+  "75982": [
+   74682,
+   "Tricks and Tips for Mechanical Pistol Crafting"
   ],
   "105171": [
    105311,
@@ -260,17 +248,41 @@
    105311,
    "Eikasia, Mists-Grasper"
   ],
+  "105317": [
+   105311,
+   "Eikasia, Mists-Grasper"
+  ],
   "105438": [
    106676,
    "Agaleus"
+  ],
+  "105653": [
+   105497,
+   "Ancora Pax"
   ],
   "105738": [
    106676,
    "Agaleus"
   ],
+  "105921": [
+   105743,
+   "Selachimorpha"
+  ],
+  "106178": [
+   105743,
+   "Selachimorpha"
+  ],
+  "106273": [
+   105497,
+   "Ancora Bellum"
+  ],
   "106400": [
    106676,
    "Agaleus"
+  ],
+  "106658": [
+   105743,
+   "Selachimorpha"
   ]
  },
  "_gives": "Achievements that give an item although the API lists no such reward: item name -> [achievement id, count]. 5790 is the wiki's 'Current Events' (API name 'Seasons of the Dragons').",
@@ -307,5 +319,19 @@
  "vendorNotes": {
   "Gift of the Tides": "The vendor sells it only after you finish Path of Divinity (Visions of Eternity story).",
   "Agaleus Container": "Sold only after the Acquiring Agaleus achievement, and only if you don't own Selachimorpha yet."
- }
+ },
+ "_found": "One-off items picked up in the world (mostly Gen 2 precursor parts); how-to text comes from each item's wiki page.",
+ "found": [
+  "Ultrahot Sphere",
+  "Tail of the Star God Fragment",
+  "Energized Branded Crystal",
+  "Experimental Reactor",
+  "Infinitely Spiraled Device",
+  "Charged Auric Particles",
+  "Golden Oxide Compound",
+  "Ley-Line Mercuric Compound",
+  "Nuhoch Saliva",
+  "Deadly Nightshade",
+  "Hylek Dart Poison Gland"
+ ]
 }

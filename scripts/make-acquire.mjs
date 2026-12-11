@@ -41,7 +41,7 @@ for (const [id, a] of Object.entries(C)) {
     const h = r.get(String(B[b[1]]?.name || '').toLowerCase());
     if (h) { how[i] = h; howFound++; }
   });
-  coll[id] = { n: a.n, pre: a.pre, sub: a.sub, bits: a.bits, reward: a.reward, how };
+  coll[id] = { n: a.n, pre: a.pre, sub: a.sub, bits: a.bits, reward: a.reward, how, ...(a.leg ? { leg: 1 } : {}) };
 }
 const idOfName = new Map();
 for (const [id, v] of Object.entries(R.items)) idOfName.set(v.n, /^\d+$/.test(id) ? Number(id) : id);
@@ -117,7 +117,37 @@ for (const id of roots) {
 }
 if (tradeMissing.size) console.log('trade items with unknown ids:', [...tradeMissing].join(' | '));
 
+// Collection reward chests ("Contains the Essence of Time and Space and a Recipe: The Mechanism"):
+// the essence comes out of the chest, and the recipe means crafting The Mechanism needs that collection.
+const RD = await J('audit/rewarddesc.json');
+const opens = {}, salvage = {};
+const rewardOf = (itemId) => Object.entries(coll).filter(([, a]) => a.reward.some(([i]) => i === Number(itemId))).map(([id]) => Number(id));
+for (const [cid, it] of Object.entries(RD)) {
+  const m = it.d.match(/Contains (?:the |an? )?(.+?)(?: and a Recipe: (.+?))?\.?$/m);
+  if (!m || it.t !== 'Container') continue;
+  const what = m[1].replace(/^book\s+["“]?|["”]$/g, '');
+  if (idOfName.has(what)) opens[idOfName.get(what)] = Number(cid);
+  if (m[2] && idOfName.has(m[2])) needs[idOfName.get(m[2])] = [...new Set([...(needs[idOfName.get(m[2])] || []), ...rewardOf(cid)])];
+}
+// "Salvaged from the Perfected Daysword." on Spirit of ... items.
+for (const [id, v] of Object.entries(await J('audit/leaves.json'))) {
+  const m = (v.desc || '').match(/Salvaged from (?:the |an? )?([^.]+)\./i);
+  if (!m) continue;
+  const src = [m[1], `The ${m[1]}`, m[1].replace(/^./, (c) => c.toUpperCase())].find((x) => idOfName.has(x));
+  if (src) salvage[id] = idOfName.get(src);
+}
+console.log('opens', Object.keys(opens).length, 'salvage', Object.keys(salvage).length);
+
 // Names of collection items the API hides (looked up on the wiki).
 const hidden = Object.fromEntries(Object.entries(B).filter(([, v]) => v.wiki).map(([id, v]) => [id, v.name]));
-await writeFile('docs/acquire.json', JSON.stringify({ coll, extra, gives, needs, trades, tradeFor, earned, hidden, roots: [...roots].sort((a, b) => a - b) }));
+// One-off items found in the world (Gen 2 precursor parts such as Nuhoch Saliva): how-to from the
+// item's wiki page, counted as about a day each.
+for (const n of cur.found || []) {
+  const t = page(n);
+  const i = t.search(/==\s*Acquisition\s*==/);
+  const how = i < 0 ? '' : plain(t.slice(i).replace(/^==[^\n]*\n/, '').split(/\n==[^=]/)[0].replace(/^=+[^\n]*=+$/gm, ''));
+  for (const [id, it] of allItems) if (it === n && !legSet.has(Number(id))) earned[/^\d+$/.test(id) ? Number(id) : id] = { perDay: 1, how: `One-off: ${how || 'see the wiki page.'}`.slice(0, 400) };
+  if (!idOfName.has(n)) console.log('found: unknown item', n);
+}
+await writeFile('docs/acquire.json', JSON.stringify({ coll, extra, gives, needs, trades, tradeFor, opens, salvage, earned, hidden, roots: [...roots].sort((a, b) => a - b) }));
 console.log({ trades: Object.keys(trades).length, collections: Object.keys(coll).length, itemBits, howFound, roots: roots.size, earned: Object.keys(earned).length });

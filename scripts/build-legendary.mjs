@@ -36,6 +36,9 @@ for (const [n, id] of Object.entries(extraNames.ids)) if (!idByName.has(n)) idBy
 for (const [a, n] of Object.entries(extraNames.aliases)) if (idByName.has(n)) idByName.set(a, idByName.get(n));
 
 // Legendaries that come out of a container (Ancora from the Aetheric Anchor, Selachimorpha).
+// Items from collection reward chests, and items salvaged from a collection's weapon (Spirit of ...).
+for (const [id, c] of Object.entries(acquire.opens || {})) addRecipe(map, Number(id), { src: 'open', out: 1, ing: [[c, 1]] });
+for (const [id, c] of Object.entries(acquire.salvage || {})) addRecipe(map, Number(id), { src: 'salvage', out: 1, ing: [[c, 1]] });
 // Collection items traded to an NPC (e.g. 250 Basic Mithril Swords to a Master Weaponsmith), from the wiki.
 for (const [id, t] of Object.entries(acquire.trades || {})) addRecipe(map, Number(id), { src: 'vendor', out: 1, ing: t.ing, vendor: `${t.npc} (trade)` });
 for (const [target, [cont]] of Object.entries(curated.containers)) addRecipe(map, Number(target), { src: 'open', out: 1, ing: [[cont, 1]] });
@@ -90,7 +93,7 @@ const achById = new Map(achList.map((a) => [a.id, a]));
 for (const [id, c] of Object.entries(acquire.coll || {})) {
   const a = achById.get(Number(id)), tiers = a?.tiers || [];
   ach[id] = { n: c.n, req: a?.requirement || a?.description || ach[id]?.req || '', max: tiers.length ? tiers[tiers.length - 1].count : 1,
-    bits: c.bits, pre: c.pre, sub: c.sub, reward: c.reward, how: c.how };
+    bits: c.bits, pre: c.pre, sub: c.sub, reward: c.reward, how: c.how, ...(c.leg ? { leg: 1 } : {}) };
 }
 for (const [item, [a, k]] of Object.entries(acquire.gives || {})) {
   (achFor[item] ||= []).includes(a) || achFor[item].push(a);

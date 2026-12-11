@@ -106,8 +106,8 @@
   </footer>
 </main>
 <script type="module">
-import { readAccount, locations } from './planner.js?v=11';
-import { rankAll, fetchPrices } from './rank.js?v=11';
+import { readAccount, locations } from './planner.js?v=12';
+import { rankAll, fetchPrices } from './rank.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -182,7 +182,7 @@ function drawList() {
 }
 
 // ---------- Detail page ----------
-const HOW = { have: ['You have it', 'ok'], craft: ['Craft', 'gold'], mf: ['Mystic Forge', 'gold'], vendor: ['Vendor', 'buy'], missing: null };
+const HOW = { have: ['You have it', 'ok'], craft: ['Craft', 'gold'], mf: ['Mystic Forge', 'gold'], vendor: ['Vendor', 'buy'], open: ['Open container', 'col'], salvage: ['Salvage', 'gold'], missing: null };
 function nodeHtml(n, r, depth = 0) {
   let chip;
   if (n.how === 'missing') {
@@ -230,6 +230,7 @@ function guide(r) {
     const made = st.crafts * (st.out || 1);
     if (st.src === 'vendor') s.push(`Buy ${item(st.id, made)} from ${esc(st.vendor || 'a vendor')} for ${ing}.${st.note ? ` ${esc(st.note)}` : ''}`);
     else if (st.src === 'open') s.push(`Open ${esc(name(st.ing[0][0]))} and choose ${item(st.id)}.`);
+    else if (st.src === 'salvage') s.push(`Salvage ${esc(name(st.ing[0][0]))} to get ${item(st.id)}.`);
     else if (st.src === 'mf') s.push(`Mystic Forge: ${ing} → ${item(st.id, made)}${st.crafts > 1 ? ` (${st.crafts} forges)` : ''}.`);
     else s.push(`Craft ${item(st.id, made)}${st.disc?.length ? ` (${esc(st.disc.join(' / '))}${st.rating ? ` ${st.rating}` : ''})` : ''} from ${ing}.`);
   }
